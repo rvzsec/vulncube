@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://www.zyenra.com/assets/img/vulncube.png" alt="vulncube logo" width="128" height="128">
+<img src="https://www.zyenra.com/assets/img/vulncube-logo.png" alt="vulncube logo" width="128" height="128">
 
 # vulncube
 
