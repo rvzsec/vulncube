@@ -567,7 +567,7 @@ vulncube/
 ├── pyproject.toml            # 4 hash-pinned deps + project metadata
 ├── requirements.lock         # full transitive closure, multi-Python ABI hashes
 ├── README.md                 # this file
-├── LICENSE                   # MIT (Zyenra Security)
+├── LICENSE                   # AGPL-3.0-or-later (Zyenra Security)
 ├── setup.sh                  # auto-detect + install (docker mode or --local mode)
 ├── Dockerfile                # 2-stage, --require-hashes, non-root uid=1000
 ├── docker-compose.yml        # 3 services: vulncube, test, audit
@@ -633,4 +633,9 @@ To regenerate the dependency lockfile after a version bump, see comments at the 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+AGPL-3.0-or-later. See [LICENSE](LICENSE).
+
+VulnCube is free to use, self-host, and modify under the AGPLv3. If you want to
+embed it in a closed-source product or offer it as a hosted service without the
+AGPL's source-disclosure obligations, a commercial license is available -
+contact research@zyenra.com.

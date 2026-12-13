@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (c) 2026 Zyenra Security
 """Evaluate match rules and run extract specs against feed entries."""
 from __future__ import annotations

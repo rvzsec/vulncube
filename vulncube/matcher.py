@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (c) 2026 Zyenra Security
 """Match NVD CVEs against the user's product list and apply the alert gate.
 

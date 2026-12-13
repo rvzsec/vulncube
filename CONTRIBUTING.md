@@ -53,4 +53,4 @@ python -m unittest discover -v -s tests
 
 ## License
 
-C³ is MIT licensed. By contributing, you agree to license your contribution under the same terms.
+VulnCube is licensed under AGPL-3.0-or-later. By contributing, you agree to license your contribution under the same terms, and you grant Zyenra Security the right to also offer your contribution under a commercial license.

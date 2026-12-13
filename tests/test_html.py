@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (c) 2026 Zyenra Security
 """HTML-source tests: text extraction, id extraction (incl. in attributes),
 match gate, page-change mode, signal resolution, runner dedup.
