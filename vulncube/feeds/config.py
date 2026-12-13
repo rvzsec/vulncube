@@ -35,7 +35,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
-from ccc.config import DEFAULT_CATEGORY, AlertMode, BatchPeriod, Category
+from vulncube.config import DEFAULT_CATEGORY, AlertMode, BatchPeriod, Category
 
 FeedFormat = Literal["atom", "rss", "html"]
 

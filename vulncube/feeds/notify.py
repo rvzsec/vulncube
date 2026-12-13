@@ -19,9 +19,9 @@ from __future__ import annotations
 from html import escape as _esc
 from typing import Any
 
-from ccc.feeds.enrichbridge import CveSignal
-from ccc.feeds.fetch import FeedEntry
-from ccc.notifier import ACCENT_LINE, SEVERITY_COLOR, NotifyError, _post, _truncate
+from vulncube.feeds.enrichbridge import CveSignal
+from vulncube.feeds.fetch import FeedEntry
+from vulncube.notifier import ACCENT_LINE, SEVERITY_COLOR, NotifyError, _post, _truncate
 
 
 def send_feed_alert(

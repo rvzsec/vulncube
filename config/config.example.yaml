@@ -1,4 +1,4 @@
-# C3 - config.yaml
+# vulncube - config.yaml
 #
 # Copy to config/config.yaml and edit. The compose mount expects this filename.
 #
@@ -82,7 +82,7 @@ google_chat_webhook: "https://chat.googleapis.com/v1/spaces/AAAA/messages?key=..
 # For LOCAL mode, ./setup.sh --local rewrites these to absolute host paths
 # automatically. If you copy this file manually (without setup.sh) and run
 # locally, you must change them yourself to host paths, e.g.:
-#   state_dir:      /home/you/ccc/state
-#   products_file:  /home/you/ccc/config/products.yaml
+#   state_dir:      /home/you/vulncube/state
+#   products_file:  /home/you/vulncube/config/products.yaml
 state_dir: /state
 products_file: /config/products.yaml

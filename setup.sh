@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# C3 - Continuous CVE Coverage - setup script.
+# vulncube - setup script.
 #
 # Detects environment, copies example configs if missing, builds the docker
 # image, and validates everything. Hard-stops with an actionable error if
@@ -30,7 +30,7 @@ die()  { printf "%s\n" "${RED}ERROR${RESET} $1" >&2; exit 1; }
 # ---------- usage ----------
 usage() {
     cat <<EOF
-${BOLD}C3 setup${RESET} - get a working ccc deployment in one command.
+${BOLD}vulncube setup${RESET} - get a working vulncube deployment in one command.
 
 ${BOLD}Usage:${RESET}
     ./setup.sh [OPTIONS]
@@ -44,15 +44,15 @@ ${BOLD}Options:${RESET}
 ${BOLD}What it does:${RESET}
     1. Picks docker mode (recommended) or local mode (--local).
     2. Copies config/*.example.yaml -> config/*.yaml if missing.
-    3. Docker mode: builds ccc:local image with hash-pinned deps.
+    3. Docker mode: builds vulncube:local image with hash-pinned deps.
        Local mode:  creates .venv, pip install --require-hashes from lockfile.
     4. Validates your config and resolves product names to CPEs.
 
 ${BOLD}After setup:${RESET}
     - Edit config/config.yaml (add Google Chat webhook URL + optional NVD key)
     - Edit config/products.yaml (list product names)
-    - Run:  docker compose run --rm ccc run     (docker mode)
-    - or:   .venv/bin/ccc run                   (local mode)
+    - Run:  docker compose run --rm vulncube run     (docker mode)
+    - or:   .venv/bin/vulncube run                   (local mode)
 EOF
 }
 
@@ -73,18 +73,18 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-[ -f docker-compose.yml ] || die "docker-compose.yml not found. Run setup.sh from the ccc repo root."
-[ -f Dockerfile ] || die "Dockerfile not found. Run setup.sh from the ccc repo root."
+[ -f docker-compose.yml ] || die "docker-compose.yml not found. Run setup.sh from the vulncube repo root."
+[ -f Dockerfile ] || die "Dockerfile not found. Run setup.sh from the vulncube repo root."
 
 # ---------- sudo / root warning ----------
-# ccc is not meant to run as root. setup.sh under sudo creates .venv, state/,
+# vulncube is not meant to run as root. setup.sh under sudo creates .venv, state/,
 # and config/*.yaml owned by root - the operator's normal-user cron then
 # cannot write state. Bail out loud so the operator notices.
 if [ "$(id -u 2>/dev/null || echo 0)" -eq 0 ]; then
     warn "setup.sh is running as root."
     warn "This will create .venv/, state/, and config/*.yaml owned by root,"
     warn "which breaks subsequent non-root cron runs."
-    warn "Run setup.sh WITHOUT sudo. ccc itself never needs root."
+    warn "Run setup.sh WITHOUT sudo. vulncube itself never needs root."
     warn ""
     warn "If you really know what you're doing, set CCC_ALLOW_ROOT=1 to skip."
     if [ "${CCC_ALLOW_ROOT:-}" != "1" ]; then
@@ -159,7 +159,7 @@ if [ ! -f config/config.yaml ]; then
     ok "created config/config.yaml from example"
 
     # Local mode needs host paths, not the docker bind-mount paths.
-    # Rewrite state_dir + products_file so ccc finds them on the host.
+    # Rewrite state_dir + products_file so vulncube finds them on the host.
     # Done via python to safely handle paths with #, &, spaces, quotes etc.
     # sed delimiter collisions silently corrupted config.yaml in earlier versions.
     if [ "$MODE" = "local" ]; then
@@ -214,7 +214,7 @@ PY
         ok "rewrote state_dir + products_file for local mode"
     fi
 
-    warn "you MUST edit config/config.yaml before running ccc:"
+    warn "you MUST edit config/config.yaml before running vulncube:"
     warn "  - set google_chat_webhook to your Chat space's Incoming Webhook URL"
     warn "  - optionally set nvd_api_key (faster + higher rate limit)"
 else
@@ -233,11 +233,11 @@ fi
 if [ "$SKIP_BUILD" = true ]; then
     warn "skipping build (--skip-build)"
 elif [ "$MODE" = "docker" ]; then
-    msg "Building ccc:local image (hash-pinned deps) ..."
-    if ! docker compose build ccc 2>&1 | tail -20; then
+    msg "Building vulncube:local image (hash-pinned deps) ..."
+    if ! docker compose build vulncube 2>&1 | tail -20; then
         die "image build failed. See output above."
     fi
-    ok "image ccc:local built"
+    ok "image vulncube:local built"
 else
     msg "Creating .venv and installing hash-pinned deps ..."
     if [ ! -d .venv ]; then
@@ -251,9 +251,9 @@ else
         die "pip install failed. Lockfile or network issue."
     fi
     if ! .venv/bin/pip install --quiet --no-deps -e .; then
-        die "ccc editable install failed."
+        die "vulncube editable install failed."
     fi
-    ok "ccc installed in .venv (run via .venv/bin/ccc)"
+    ok "vulncube installed in .venv (run via .venv/bin/vulncube)"
 fi
 
 # ---------- step 5: validate ----------
@@ -261,15 +261,15 @@ msg "Validating config + resolving product CPEs ..."
 
 if [ "$MODE" = "docker" ]; then
     set +e
-    docker compose run --rm ccc validate
+    docker compose run --rm vulncube validate
     rc=$?
     set -e
 else
     set +e
-    # Local mode: ccc expects state_dir + products_file from config.yaml.
+    # Local mode: vulncube expects state_dir + products_file from config.yaml.
     # The example config uses /state and /config paths intended for the
     # docker bind-mounts. For local mode we override via env-aware paths.
-    CCC_CONFIG="$SCRIPT_DIR/config/config.yaml" .venv/bin/ccc validate
+    CCC_CONFIG="$SCRIPT_DIR/config/config.yaml" .venv/bin/vulncube validate
     rc=$?
     set -e
 fi
@@ -279,9 +279,9 @@ if [ "$rc" -eq 0 ]; then
 elif [ "$rc" -eq 1 ]; then
     warn "validation found problems - fix them in config/config.yaml or config/products.yaml and re-run:"
     if [ "$MODE" = "docker" ]; then
-        warn "    docker compose run --rm ccc validate"
+        warn "    docker compose run --rm vulncube validate"
     else
-        warn "    .venv/bin/ccc validate"
+        warn "    .venv/bin/vulncube validate"
     fi
     exit 1
 else
@@ -290,9 +290,9 @@ fi
 
 # ---------- step 6: next steps ----------
 if [ "$MODE" = "docker" ]; then
-    RUN_CMD="docker compose run --rm ccc"
+    RUN_CMD="docker compose run --rm vulncube"
 else
-    RUN_CMD=".venv/bin/ccc"
+    RUN_CMD=".venv/bin/vulncube"
 fi
 
 cat <<EOF
@@ -314,10 +314,10 @@ ${BOLD}Next steps:${RESET}
   $RUN_CMD run
 
   ${DIM}# Schedule it hourly via systemd${RESET}
-  sudo cp systemd/ccc.service systemd/ccc.timer /etc/systemd/system/
-  sudo sed -i "s|/opt/ccc|\$(pwd)|" /etc/systemd/system/ccc.service
+  sudo cp systemd/vulncube.service systemd/vulncube.timer /etc/systemd/system/
+  sudo sed -i "s|/opt/vulncube|\$(pwd)|" /etc/systemd/system/vulncube.service
   sudo systemctl daemon-reload
-  sudo systemctl enable --now ccc.timer
+  sudo systemctl enable --now vulncube.timer
 
 See README.md for the full architecture and configuration reference.
 EOF

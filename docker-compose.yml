@@ -1,25 +1,25 @@
 # C³ - docker compose orchestration.
 #
 # Three services:
-#   ccc    - production run (one-shot, called by cron/systemd on the host)
+#   vulncube    - production run (one-shot, called by cron/systemd on the host)
 #   test   - runs the dedup test suite, exits with pytest's exit code
 #   audit  - downloads pinned wheels and prints SHA256s for manual verification
 #            BEFORE you trust the lockfile
 
 services:
 
-  ccc:
+  vulncube:
     build:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    image: ccc:local
-    container_name: ccc
+    image: vulncube:local
+    container_name: vulncube
     # one-shot - exits when the poll completes
     restart: "no"
     volumes:
       - ./config:/config:ro
-      - ccc-state:/state
+      - vulncube-state:/state
     environment:
       CCC_CONFIG: /config/config.yaml
       CCC_STATE_DIR: /state
@@ -39,8 +39,8 @@ services:
       context: .
       dockerfile: Dockerfile
       target: test
-    image: ccc:test
-    container_name: ccc-test
+    image: vulncube:test
+    container_name: vulncube-test
     entrypoint: ["python", "-m", "unittest", "discover", "-v", "-s", "/app/tests"]
     command: []
     read_only: true
@@ -55,7 +55,7 @@ services:
     # Uses python image directly so we don't depend on our own Dockerfile
     # to audit our own deps (avoid bootstrap-trust loop).
     image: python:3.13-slim-bookworm
-    container_name: ccc-audit
+    container_name: vulncube-audit
     working_dir: /audit
     volumes:
       - ./requirements.lock:/audit/requirements.lock:ro
@@ -63,5 +63,5 @@ services:
     entrypoint: ["bash", "/audit/audit.sh"]
 
 volumes:
-  ccc-state:
-    name: ccc-state
+  vulncube-state:
+    name: vulncube-state

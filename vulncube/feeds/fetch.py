@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 from defusedxml import ElementTree as DET
 
-from ccc._logging import log
+from vulncube._logging import log
 
 ATOM_NS = "{http://www.w3.org/2005/Atom}"
 
@@ -64,7 +64,7 @@ def fetch_feed(
     url: str,
     fmt: str,
     timeout: float = 30.0,
-    user_agent: str = "ccc/0.1 (+https://github.com/rvzsec/ccc)",
+    user_agent: str = "vulncube/0.2 (+https://github.com/rvzsec/vulncube)",
 ) -> list[FeedEntry]:
     """GET the feed and parse it. Raises FeedError on any failure."""
     headers = {"User-Agent": user_agent, "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"}

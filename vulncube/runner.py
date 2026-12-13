@@ -6,7 +6,7 @@ Pure orchestration: fetch -> enrich -> match -> dedup -> alert -> persist.
 No `click`, no `sys.exit`, no stdout writes. Returns a `RunReport` or raises
 a typed exception that `cli.py` translates into an exit code.
 
-This is the seam between "what does ccc do" (here) and "what's the CLI
+This is the seam between "what does vulncube do" (here) and "what's the CLI
 contract" (cli.py).
 """
 from __future__ import annotations
@@ -15,18 +15,18 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from ccc._logging import log
-from ccc.config import BatchPeriod, Config, Product
-from ccc.enrich import EnrichError, fetch_epss, fetch_kev
-from ccc.matcher import Match, find_matches
-from ccc.notifier import (
+from vulncube._logging import log
+from vulncube.config import BatchPeriod, Config, Product
+from vulncube.enrich import EnrichError, fetch_epss, fetch_kev
+from vulncube.matcher import Match, find_matches
+from vulncube.notifier import (
     NotifyError,
     match_to_entry,
     send_alert,
     send_digest_alert,
 )
-from ccc.nvd import NvdClient, NvdError
-from ccc.state import (
+from vulncube.nvd import NvdClient, NvdError
+from vulncube.state import (
     audit_alert,
     check_and_mark,
     compute_window,
@@ -191,12 +191,12 @@ def run_once(
     `webhook_url` defaults to `str(cfg.google_chat_webhook)` - extracted as
     a parameter so tests can drive the runner without a real URL.
 
-    `feeds` is an optional list of ccc.feeds.config.FeedSource. When provided,
+    `feeds` is an optional list of vulncube.feeds.config.FeedSource. When provided,
     a feed phase runs after the NVD phase (same webhook, same `now`). Feed
     fetch/parse failures are non-fatal; a feed webhook failure rolls back that
     entry's seen-mark and raises DeliveryFailure like the NVD path.
 
-    `ghsa` is an optional list of ccc.feeds.ghsa.GhsaSource. When provided, a
+    `ghsa` is an optional list of vulncube.feeds.ghsa.GhsaSource. When provided, a
     GHSA phase runs after the feed phase with the same non-fatal-fetch /
     rollback-on-delivery-failure contract.
     """
@@ -476,13 +476,13 @@ def _run_feed_phase(
     Imports are local so the NVD-only path never pays for the feeds package
     (and so defusedxml is only required when feeds are actually configured).
     """
-    from ccc.feeds.enrichbridge import enrich_cves
-    from ccc.feeds.fetch import FeedError, fetch_feed
-    from ccc.feeds.filter import entry_matches, run_extracts
-    from ccc.feeds.html import fetch_html_entries, resolve_html_signals
-    from ccc.feeds.notify import entry_to_pending, send_feed_alert, send_feed_digest
-    from ccc.notifier import NotifyError
-    from ccc.state import (
+    from vulncube.feeds.enrichbridge import enrich_cves
+    from vulncube.feeds.fetch import FeedError, fetch_feed
+    from vulncube.feeds.filter import entry_matches, run_extracts
+    from vulncube.feeds.html import fetch_html_entries, resolve_html_signals
+    from vulncube.feeds.notify import entry_to_pending, send_feed_alert, send_feed_digest
+    from vulncube.notifier import NotifyError
+    from vulncube.state import (
         check_and_mark_feed,
         hash_feed_entry,
         load_feed_pending,
@@ -690,16 +690,16 @@ def _run_ghsa_phase(
     DeliveryFailure so the window is not advanced and the next run retries.
     Local imports keep the GHSA/feeds packages off the NVD-only hot path.
     """
-    from ccc.feeds.enrichbridge import enrich_cves
-    from ccc.feeds.ghsa import (
+    from vulncube.feeds.enrichbridge import enrich_cves
+    from vulncube.feeds.ghsa import (
         GhsaError,
         advisory_passes,
         advisory_to_entry,
         fetch_ghsa,
     )
-    from ccc.feeds.notify import entry_to_pending, send_feed_alert, send_feed_digest
-    from ccc.notifier import NotifyError
-    from ccc.state import (
+    from vulncube.feeds.notify import entry_to_pending, send_feed_alert, send_feed_digest
+    from vulncube.notifier import NotifyError
+    from vulncube.state import (
         check_and_mark_feed,
         hash_feed_entry,
         load_feed_pending,

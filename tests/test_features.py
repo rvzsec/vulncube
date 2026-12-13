@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from ccc.config import Config, build_product
-from ccc.nvd import CpeMatch, NvdCve
+from vulncube.config import Config, build_product
+from vulncube.nvd import CpeMatch, NvdCve
 
 
 def utc(s: str) -> datetime:
@@ -28,7 +28,7 @@ class _FakeDatetime(datetime):
     """datetime subclass whose now() returns a fixed value.
 
     run_once calls datetime.now(timezone.utc) internally; tests patch
-    ccc.runner.datetime with this so the digest period math is deterministic.
+    vulncube.runner.datetime with this so the digest period math is deterministic.
     fromisoformat/timedelta comparisons inherit the real implementations.
     """
 
@@ -72,7 +72,7 @@ def _cve(cve_id: str, product: str, published: datetime) -> NvdCve:
 
 class YearFilterTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="ccc-year-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="vulncube-year-"))
         self.product = build_product("Acme Widget", "cpe:2.3:a:acme:widget:*")
 
     def tearDown(self) -> None:
@@ -80,7 +80,7 @@ class YearFilterTest(unittest.TestCase):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
     def _run(self, cves: list[NvdCve], min_year: int | None) -> list[str]:
-        from ccc.matcher import find_matches
+        from vulncube.matcher import find_matches
         cfg = _cfg(self.tmpdir, min_cve_year=min_year)
         matches = find_matches(cves, [self.product], cfg, {}, {})
         return [m.cve.cve_id for m in matches]
@@ -100,7 +100,7 @@ class YearFilterTest(unittest.TestCase):
 
     def test_year_gate_runs_before_match(self) -> None:
         """Old CVE never even reaches the matcher - no false positives."""
-        from ccc.matcher import find_matches
+        from vulncube.matcher import find_matches
         cfg = _cfg(self.tmpdir, min_cve_year=2025)
         old = _cve("CVE-2022-0001", "widget", utc("2022-06-01T00:00:00"))
         matches = find_matches([old], [self.product], cfg, {}, {})
@@ -111,7 +111,7 @@ class UnauthenticatedFilterTest(unittest.TestCase):
     """Opt-in PR:N / Au:N gate in passes_gate. Off by default."""
 
     def setUp(self) -> None:
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="ccc-unauth-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="vulncube-unauth-"))
 
     def tearDown(self) -> None:
         import shutil
@@ -131,7 +131,7 @@ class UnauthenticatedFilterTest(unittest.TestCase):
         )
 
     def _gate(self, vector, *, on: bool, unknown: bool = True, kev: bool = False):
-        from ccc.matcher import passes_gate
+        from vulncube.matcher import passes_gate
         cfg = _cfg(self.tmpdir, unauthenticated_only=on,
                    unauthenticated_include_unknown=unknown)
         return passes_gate(self._cve(vector), cfg, kev_listed=kev)
@@ -182,14 +182,14 @@ class UnauthenticatedFilterTest(unittest.TestCase):
     def test_no_cvss_at_all_dropped_by_score_gate(self) -> None:
         """Awaiting-Analysis CVEs (no score, no vector) never alert - the
         pre-existing score gate drops them regardless of the unauth filter."""
-        from ccc.matcher import passes_gate
+        from vulncube.matcher import passes_gate
         cfg = _cfg(self.tmpdir, unauthenticated_only=True,
                    unauthenticated_include_unknown=True)
         cve = self._cve(None, score=None)
         self.assertFalse(passes_gate(cve, cfg, kev_listed=False))
 
     def test_no_cvss_at_all_kev_still_passes(self) -> None:
-        from ccc.matcher import passes_gate
+        from vulncube.matcher import passes_gate
         cfg = _cfg(self.tmpdir, unauthenticated_only=True)
         cve = self._cve(None, score=None)
         self.assertTrue(passes_gate(cve, cfg, kev_listed=True))
@@ -205,7 +205,7 @@ class UnauthenticatedFilterTest(unittest.TestCase):
 
 class CategoryConfigTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="ccc-cat-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="vulncube-cat-"))
         self.yaml = self.tmpdir / "products.yaml"
 
     def tearDown(self) -> None:
@@ -213,7 +213,7 @@ class CategoryConfigTest(unittest.TestCase):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
     def _load(self) -> tuple[dict[str, Any], list[Any]]:
-        from ccc.config import load_categories_and_products
+        from vulncube.config import load_categories_and_products
         return load_categories_and_products(self.yaml)
 
     def test_implicit_default_category(self) -> None:
@@ -254,7 +254,7 @@ class CategoryConfigTest(unittest.TestCase):
             "    category: nope\n",
             encoding="utf-8",
         )
-        from ccc.config import load_categories_and_products
+        from vulncube.config import load_categories_and_products
         with self.assertRaises(ValueError) as ctx:
             load_categories_and_products(self.yaml)
         self.assertIn("unknown category", str(ctx.exception))
@@ -269,7 +269,7 @@ class CategoryConfigTest(unittest.TestCase):
             "    cpe: 'cpe:2.3:a:acme:app:*'\n",
             encoding="utf-8",
         )
-        from ccc.config import load_categories_and_products
+        from vulncube.config import load_categories_and_products
         with self.assertRaises(ValueError):
             load_categories_and_products(self.yaml)
 
@@ -329,7 +329,7 @@ class CategoryConfigTest(unittest.TestCase):
             "    cpe: 'cpe:2.3:a:acme:app:*'\n",
             encoding="utf-8",
         )
-        from ccc.config import load_categories_and_products
+        from vulncube.config import load_categories_and_products
         with self.assertRaises(ValueError):
             load_categories_and_products(self.yaml)
 
@@ -339,9 +339,9 @@ class AccentNotifierTest(unittest.TestCase):
 
     def _match(self, accent: str | None = None, category: str | None = None,
                category_label: str | None = None):
-        from ccc.config import Product
-        from ccc.matcher import Match
-        from ccc.nvd import CpeMatch, NvdCve
+        from vulncube.config import Product
+        from vulncube.matcher import Match
+        from vulncube.nvd import CpeMatch, NvdCve
         prod = Product(
             name="Acme Widget", cpe="cpe:2.3:a:acme:widget:*",
             accent_color=accent,
@@ -365,13 +365,13 @@ class AccentNotifierTest(unittest.TestCase):
         return payload["cardsV2"][0]["card"]["sections"][0]["widgets"][0]["textParagraph"]["text"]
 
     def test_individual_card_has_accent_footer(self) -> None:
-        from ccc.notifier import _build_payload
+        from vulncube.notifier import _build_payload
         body = self._body(_build_payload(self._match(accent="#cc0000"), is_update=False))
         self.assertIn('font color="#cc0000"', body)
         self.assertIn("\u2501", body)  # the box-drawing line chars
 
     def test_individual_card_tier_label_italic_in_accent_color(self) -> None:
-        from ccc.notifier import _build_payload
+        from vulncube.notifier import _build_payload
         body = self._body(_build_payload(
             self._match(accent="#cc0000", category="tier1"), is_update=False))
         self.assertIn(
@@ -380,7 +380,7 @@ class AccentNotifierTest(unittest.TestCase):
         )
 
     def test_individual_card_tier_label_uses_display_label(self) -> None:
-        from ccc.notifier import _build_payload
+        from vulncube.notifier import _build_payload
         body = self._body(_build_payload(
             self._match(accent="#cc0000", category="tier1",
                         category_label="Tier 1 - Production Stack"),
@@ -392,17 +392,17 @@ class AccentNotifierTest(unittest.TestCase):
         self.assertNotIn("tier1</font></i>", body)
 
     def test_individual_card_default_category_no_label(self) -> None:
-        from ccc.notifier import _build_payload
+        from vulncube.notifier import _build_payload
         body = self._body(_build_payload(self._match(accent="#cc0000"), is_update=False))
         self.assertNotIn("<i>", body, "untiered products get the line but no label")
 
     def test_individual_card_no_accent_no_footer(self) -> None:
-        from ccc.notifier import _build_payload
+        from vulncube.notifier import _build_payload
         body = self._body(_build_payload(self._match(), is_update=False))
         self.assertNotIn("\u2501", body)
 
     def test_digest_card_has_accent_footer(self) -> None:
-        from ccc.notifier import _build_digest_payload
+        from vulncube.notifier import _build_digest_payload
         entry = {
             "cve_id": "CVE-2026-9902",
             "title": "x",
@@ -417,7 +417,7 @@ class AccentNotifierTest(unittest.TestCase):
         self.assertIn("\u2501", body)
 
     def test_digest_card_tier_label_italic_in_accent_color(self) -> None:
-        from ccc.notifier import _build_digest_payload
+        from vulncube.notifier import _build_digest_payload
         entry = {
             "cve_id": "CVE-2026-9902",
             "title": "x",
@@ -435,7 +435,7 @@ class AccentNotifierTest(unittest.TestCase):
         )
 
     def test_digest_card_no_accent_no_footer(self) -> None:
-        from ccc.notifier import _build_digest_payload
+        from vulncube.notifier import _build_digest_payload
         entry = {
             "cve_id": "CVE-2026-9902",
             "title": "x",
@@ -450,7 +450,7 @@ class AccentNotifierTest(unittest.TestCase):
 
     def test_digest_card_groups_entries_by_product(self) -> None:
         """One tier card, entries grouped under product sub-headers."""
-        from ccc.notifier import _build_digest_payload
+        from vulncube.notifier import _build_digest_payload
         entries = [
             {
                 "cve_id": "CVE-2026-99101", "title": "x1",
@@ -496,7 +496,7 @@ class AccentNotifierTest(unittest.TestCase):
 
 class PendingBatchTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="ccc-batch-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="vulncube-batch-"))
         self.weekly = build_product(
             "Weekly App", "cpe:2.3:a:acme:weekly_app:*",
             alert_mode="batch", batch_period="weekly", category="tier3",
@@ -526,7 +526,7 @@ class PendingBatchTest(unittest.TestCase):
         cfg_override: Config | None = None,
     ) -> MagicMock:
         """Drive run_once with faked NVD + frozen clock. Returns the digest mock."""
-        from ccc.runner import run_once
+        from vulncube.runner import run_once
 
         class FakeNvdClient:
             def __init__(self, api_key=None, **kwargs):
@@ -546,18 +546,18 @@ class PendingBatchTest(unittest.TestCase):
 
         _FakeDatetime._now = now
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert", digest_mock),
-            patch("ccc.runner.send_alert", alert_mock),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert", digest_mock),
+            patch("vulncube.runner.send_alert", alert_mock),
         ):
             cfg = cfg_override or _cfg(self.tmpdir)
             run_once(cfg, [self.weekly, self.daily, self.individual], dry_run=False)
         return digest_mock
 
     def _pending(self) -> dict[str, Any]:
-        from ccc.state import load_pending
+        from vulncube.state import load_pending
         return load_pending(self.tmpdir)
 
     def test_accumulates_until_period_due(self) -> None:
@@ -586,7 +586,7 @@ class PendingBatchTest(unittest.TestCase):
         self.assertEqual(args[0][2][0]["products"], ["Weekly App"])
         # Bucket cleared + CVEs now in recent.json.
         self.assertEqual(self._pending().get("tier3", {}).get("entries"), None)
-        from ccc.state import load_recent
+        from vulncube.state import load_recent
         recent = load_recent(self.tmpdir)
         self.assertIn("CVE-2026-1001", recent)
         self.assertIn("CVE-2026-1002", recent)
@@ -604,8 +604,8 @@ class PendingBatchTest(unittest.TestCase):
 
     def test_flush_failure_keeps_entries_and_raises(self) -> None:
         """NotifyError on flush -> DeliveryFailure, entries persist for retry."""
-        from ccc.notifier import NotifyError
-        from ccc.runner import DeliveryFailure, run_once
+        from vulncube.notifier import NotifyError
+        from vulncube.runner import DeliveryFailure, run_once
         t0 = utc("2026-07-01T00:00:00")
         cve = _cve("CVE-2026-3001", "weekly_app", t0)
 
@@ -627,22 +627,22 @@ class PendingBatchTest(unittest.TestCase):
         # Run 1 (t0): enqueue. Bucket is created, next_due = t0 + 7d.
         _FakeDatetime._now = t0
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert"),
-            patch("ccc.runner.send_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert"),
+            patch("vulncube.runner.send_alert"),
         ):
             run_once(cfg, [self.weekly], dry_run=False)
 
         # Run 2 (t0+8d): flush is due and the webhook fails.
         _FakeDatetime._now = t0 + timedelta(days=8)
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert", side_effect=NotifyError("boom")),
-            patch("ccc.runner.send_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert", side_effect=NotifyError("boom")),
+            patch("vulncube.runner.send_alert"),
         ):
             with self.assertRaises(DeliveryFailure):
                 run_once(cfg, [self.weekly], dry_run=False)
@@ -651,7 +651,7 @@ class PendingBatchTest(unittest.TestCase):
         pending = self._pending()
         self.assertEqual(len(pending["tier3"]["entries"]), 1)
         # last_run must NOT have advanced past run 1 (the failed run leaves it put).
-        from ccc.state import read_last_run
+        from vulncube.state import read_last_run
         self.assertEqual(read_last_run(self.tmpdir), t0)
 
     def test_empty_window_still_flushes_due_batch(self) -> None:
@@ -667,7 +667,7 @@ class PendingBatchTest(unittest.TestCase):
 
     def test_individual_and_batch_dual_alert(self) -> None:
         """CVE matching both an individual and a batch product gets both."""
-        from ccc.runner import run_once
+        from vulncube.runner import run_once
         t0 = utc("2026-07-01T00:00:00")
         # CPE list contains BOTH product triples.
         cve = NvdCve(
@@ -700,11 +700,11 @@ class PendingBatchTest(unittest.TestCase):
 
         alert_mock = MagicMock()
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_alert", alert_mock),
-            patch("ccc.runner.send_digest_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_alert", alert_mock),
+            patch("vulncube.runner.send_digest_alert"),
         ):
             _FakeDatetime._now = t0
             cfg = _cfg(self.tmpdir)
@@ -717,7 +717,7 @@ class PendingBatchTest(unittest.TestCase):
 
     def test_flush_passes_accent_color_to_digest(self) -> None:
         """The flush forwards the product's category accent_color."""
-        from ccc.runner import run_once
+        from vulncube.runner import run_once
         t0 = utc("2026-07-01T00:00:00")
         cve = _cve("CVE-2026-6001", "weekly_app", t0)
         accented = build_product(
@@ -742,11 +742,11 @@ class PendingBatchTest(unittest.TestCase):
         digest_mock = MagicMock()
         # Run 1: enqueue.
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert", digest_mock),
-            patch("ccc.runner.send_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert", digest_mock),
+            patch("vulncube.runner.send_alert"),
         ):
             _FakeDatetime._now = t0
             run_once(_cfg(self.tmpdir), [accented], dry_run=False)
@@ -754,11 +754,11 @@ class PendingBatchTest(unittest.TestCase):
 
         # Run 2: flush due -> accent_color forwarded.
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert", digest_mock),
-            patch("ccc.runner.send_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert", digest_mock),
+            patch("vulncube.runner.send_alert"),
         ):
             _FakeDatetime._now = t0 + timedelta(days=8)
             run_once(_cfg(self.tmpdir), [accented], dry_run=False)
@@ -769,7 +769,7 @@ class PendingBatchTest(unittest.TestCase):
 
     def test_multiple_products_one_tier_one_digest_card(self) -> None:
         """Two products in the same tier flush as ONE digest, grouped by product."""
-        from ccc.runner import run_once
+        from vulncube.runner import run_once
         t0 = utc("2026-07-01T00:00:00")
         prod_a = build_product(
             "Product A", "cpe:2.3:a:acme:prod_a:*",
@@ -799,11 +799,11 @@ class PendingBatchTest(unittest.TestCase):
         digest_mock = MagicMock()
         # Run 1: enqueue all 3 CVEs into the single tier3 bucket.
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert", digest_mock),
-            patch("ccc.runner.send_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert", digest_mock),
+            patch("vulncube.runner.send_alert"),
         ):
             _FakeDatetime._now = t0
             run_once(_cfg(self.tmpdir), [prod_a, prod_b], dry_run=False)
@@ -812,11 +812,11 @@ class PendingBatchTest(unittest.TestCase):
 
         # Run 2: flush -> exactly ONE digest for the whole tier.
         with (
-            patch("ccc.runner.NvdClient", FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.runner.fetch_epss", return_value={}),
-            patch("ccc.runner.send_digest_alert", digest_mock),
-            patch("ccc.runner.send_alert"),
+            patch("vulncube.runner.NvdClient", FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.runner.fetch_epss", return_value={}),
+            patch("vulncube.runner.send_digest_alert", digest_mock),
+            patch("vulncube.runner.send_alert"),
         ):
             _FakeDatetime._now = t0 + timedelta(days=8)
             run_once(_cfg(self.tmpdir), [prod_a, prod_b], dry_run=False)

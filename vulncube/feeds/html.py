@@ -6,7 +6,7 @@ Many vendors publish the authoritative, timely list of fixed CVEs on a plain
 HTML release or changelog page, not in an Atom/RSS feed (php.net's archive is a
 canonical example: the CVE ids live in the page, and often inside `href`
 attributes, while the Atom feed carries only release names). This module makes
-any such page a source, so ccc stays a universal CVE-alerting tool rather than
+any such page a source, so vulncube stays a universal CVE-alerting tool rather than
 one tied to feeds that happen to exist.
 
 Two modes, chosen by whether the source defines `extract:` rules:
@@ -35,10 +35,10 @@ from typing import Any
 
 import httpx
 
-from ccc._logging import log
-from ccc.feeds.enrichbridge import CveSignal, enrich_cves
-from ccc.feeds.fetch import FeedEntry, FeedError
-from ccc.feeds.filter import entry_matches, run_extracts
+from vulncube._logging import log
+from vulncube.feeds.enrichbridge import CveSignal, enrich_cves
+from vulncube.feeds.fetch import FeedEntry, FeedError
+from vulncube.feeds.filter import entry_matches, run_extracts
 
 # Cap the download so a pathological page cannot exhaust memory. Release pages
 # are tens to a few hundred KB; 5 MB is deep headroom.
@@ -56,7 +56,7 @@ _SCRIPT_RE = re.compile(r"(?is)<(script|style)\b[^>]*>.*?</\1\s*>")
 def fetch_html_entries(
     feed: Any,
     timeout: float = 30.0,
-    user_agent: str = "ccc/0.1 (+https://github.com/rvzsec/ccc)",
+    user_agent: str = "vulncube/0.2 (+https://github.com/rvzsec/vulncube)",
 ) -> list[FeedEntry]:
     """Fetch the page, gate on `match`, and return entries. Raises FeedError.
 
@@ -166,7 +166,7 @@ def resolve_html_signals(
     if kind == "ghsa":
         # Imported here so the html path pays for the ghsa module only when a
         # GHSA id actually needs resolving.
-        from ccc.feeds.ghsa import advisory_to_signal, fetch_advisory
+        from vulncube.feeds.ghsa import advisory_to_signal, fetch_advisory
 
         adv = fetch_advisory(ident, github_token)
         if adv:

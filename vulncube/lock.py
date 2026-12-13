@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from ccc._logging import log
+from vulncube._logging import log
 
 
 class LockHandle:

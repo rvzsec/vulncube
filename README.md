@@ -1,38 +1,47 @@
-<p align="center">
-  <img src="assets/logo.svg" alt="C³" width="220">
-</p>
+<div align="center">
 
-# C³ - Continuous CVE Coverage
+<img src="https://www.zyenra.com/assets/img/vulncube.png" alt="vulncube logo" width="128" height="128">
 
-**Get CVE alerts for the products you run.**
+# vulncube
 
-Polls NVD on a schedule. Matches CVEs against your product list by CPE.
-Alerts Google Chat with severity, KEV status, EPSS score, and a curated title.
-Never alerts twice for the same CVE-state.
+**Vulnerability alerts for the software you run.**
 
-Also watches **custom Atom/RSS feeds** (e.g. vendor release/advisory feeds) with
-operator-defined filters, and enriches any CVE IDs it finds with NVD/KEV/EPSS.
-See [Custom feeds](#custom-feeds-configfeedsyaml). The same filters work on a
-plain **HTML release page** with no feed, pulling CVE/GHSA ids straight out of
-the page ([format: html](#html-release-pages-format-html)).
+</div>
 
-Also watches **GitHub Security Advisories** by ecosystem (npm, pip, maven, go,
-composer, rubygems, ...), which often publish a package CVE before NVD does.
-See [GitHub Security Advisories](#github-security-advisories-configghsayaml).
+---
 
-- Repo: `ccc` · Brand: `c³`
+## What it does
+
+You run a stack - Jenkins, nginx, log4j, a dozen npm and pip packages, some
+vendor appliances. New vulnerabilities land against those every day, scattered
+across NVD, GitHub's advisory database, and vendor release pages. You find out
+late, if at all.
+
+vulncube watches all of that for you and pings your chat the moment a new vuln
+hits **something you actually run** - nothing else, no firehose:
+
+- **NVD** - polls on a schedule, matches CVEs to your product list by CPE, and
+  alerts with severity, CISA KEV status, EPSS score, and a curated title.
+- **GitHub Security Advisories** - by ecosystem (npm, pip, maven, go, composer,
+  rubygems, ...), which often publish a package vuln *before* NVD does.
+- **Atom/RSS feeds and plain HTML release pages** - vendor advisories and
+  changelogs with no feed at all; pulls CVE/GHSA ids straight off the page and
+  enriches them via NVD/KEV/EPSS.
+
+It never alerts twice for the same vuln-state, keeps no database (six flat state
+files), and runs in Docker or a local venv.
+
 - Python 3.11+, 5 hash-pinned dependencies (multi-Python ABI in [`requirements.lock`](requirements.lock))
 - Runs in Docker (recommended) or local venv via `./setup.sh --local`
-- Six flat state files, no database (see [State files](#state-files))
-- Dedup proven by 10 unit tests in [`tests/test_dedup.py`](tests/test_dedup.py)
-- ~2500 LOC across [12 modules](ccc/)
+- Dedup proven by unit tests in [`tests/test_dedup.py`](tests/test_dedup.py)
+- ~2500 LOC across [12 modules](vulncube/)
 
 ---
 
 ## Quick start
 
 ```bash
-git clone https://github.com/rvzsec/ccc.git && cd ccc
+git clone https://github.com/rvzsec/vulncube.git && cd vulncube
 ./setup.sh                     # detects docker, builds image, resolves CPEs
 $EDITOR config/config.yaml     # paste your Google Chat webhook URL
 ```
@@ -40,7 +49,7 @@ $EDITOR config/config.yaml     # paste your Google Chat webhook URL
 That's it. To run:
 
 ```bash
-docker compose run --rm ccc run
+docker compose run --rm vulncube run
 ```
 
 To schedule it hourly via systemd, see [Scheduling](#scheduling) below.
@@ -104,7 +113,7 @@ See [`config/config.example.yaml`](config/config.example.yaml). Knobs you care a
 Two forms - plain names (auto-resolved to CPE) or dict overrides (explicit CPE).
 Mix freely.
 
-**Plain names** (recommended). ccc resolves each name to the canonical CPE via
+**Plain names** (recommended). vulncube resolves each name to the canonical CPE via
 NVD's CPE Dictionary API on first run and caches it in `state/cpe_cache.json`
 forever. No CPE syntax to learn.
 
@@ -136,11 +145,11 @@ products:
 Matches are by `(part, vendor, product)` triple, case-insensitive. Wildcard
 versions match anything; pinned versions require exact CPE prefix.
 
-**First-run latency:** ccc waits 6 s between NVD CPE lookups (NVD's
+**First-run latency:** vulncube waits 6 s between NVD CPE lookups (NVD's
 recommended pacing). 10 plain names cold-cache = ~60 s. With an `nvd_api_key`
 it's ~12 s. Subsequent runs are instant (cache hits).
 
-Run `docker compose run --rm ccc validate` (or `.venv/bin/ccc validate` in
+Run `docker compose run --rm vulncube validate` (or `.venv/bin/vulncube validate` in
 local mode) to resolve everything and verify before scheduling.
 
 ### Categories (tiers) & batch periods
@@ -182,14 +191,14 @@ products:
   card footer instead of the raw category key (`tier1`). Falls back to the
   key when omitted.
 - A per-product `alert_mode:` key overrides the category for that product.
-- The digest card opens with a generic `C³ - New CVE Alerts` header, then the
+- The digest card opens with a generic `vulncube - New CVE Alerts` header, then the
   summary (CVSS range, severity, EPSS, KEV) and the product-grouped,
   numbered, hyperlinked advisory list. The tier label + colored line sit in
   the footer.
 
 ### Custom feeds (`config/feeds.yaml`)
 
-Beyond NVD, C³ can watch arbitrary **Atom/RSS feeds** - vendor release pages,
+Beyond NVD, vulncube can watch arbitrary **Atom/RSS feeds** - vendor release pages,
 security advisory feeds, changelogs - and alert when a matching entry appears
 or changes. It can also watch a plain **HTML release page** with no feed at all
 ([format: html](#html-release-pages-format-html)). This is purely additive: no
@@ -239,7 +248,7 @@ feeds:
   `feed_cve_cache.json`; at most 15 CVEs per entry are enriched (the rest show
   as bare IDs) so a big release doesn't stall on NVD's 6 s pacing.
 - Preview what a feed matches without sending anything:
-  `docker compose run --rm ccc test-feed` (add `--name "GitLab Releases"`).
+  `docker compose run --rm vulncube test-feed` (add `--name "GitLab Releases"`).
 
 ### HTML release pages (`format: html`)
 
@@ -284,7 +293,7 @@ Details:
   dependency and no XML-entity attack surface. The download is capped at 5 MB.
 - Dedup and `[UPDATED]` behave as for feeds; state shares `feed_seen.json`
   (identity is the id, or the page URL in page-change mode).
-- Preview without sending: `docker compose run --rm ccc test-feed --name "PHP releases"`.
+- Preview without sending: `docker compose run --rm vulncube test-feed --name "PHP releases"`.
 
 ### GitHub Security Advisories (`config/ghsa.yaml`)
 
@@ -329,7 +338,7 @@ ghsa:
   Set `github_token` in `config.yaml` only for many sources or sub-hourly polls
   (raises to 5000 req/hr).
 - Preview what a source would alert without sending:
-  `docker compose run --rm ccc test-ghsa` (add `--name "GHSA npm"`).
+  `docker compose run --rm vulncube test-ghsa` (add `--name "GHSA npm"`).
 
 ### Ignoring old CVEs (`min_cve_year`)
 
@@ -392,14 +401,14 @@ Use the **Incoming Webhook URL**, not an Apps Script URL.
 ## Architecture
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="C³ architecture pipeline" width="900">
+  <img src="assets/architecture.svg" alt="vulncube architecture pipeline" width="900">
 </p>
 
 ### Dedup, three layers
 
 | Layer | Defends against | Mechanism |
 |---|---|---|
-| L1 | Concurrent runs (cron overrun, manual re-run, systemd flap, double cron entry) | `fcntl.flock(LOCK_EX \| LOCK_NB)` on `state/ccc.lock`. Second invocation exits 0 silently. |
+| L1 | Concurrent runs (cron overrun, manual re-run, systemd flap, double cron entry) | `fcntl.flock(LOCK_EX \| LOCK_NB)` on `state/vulncube.lock`. Second invocation exits 0 silently. |
 | L2 | NVD republishing unchanged CVEs | Query `lastModStartDate = last_run - overlap`. Only CVEs NVD actually touched appear in the window. |
 | L3 | The overlap window re-emitting the same CVE-state | `recent.json` stores `sha256(cve_id + cvss + kev + epss_bucket + vuln_status)`. Skip if hash unchanged; `[UPDATED]` if changed (suppressed unless `alert_on_update: true`). |
 
@@ -428,12 +437,12 @@ a CVE you already triaged. Flip to `true` if your workflow wants
 
 ## State files
 
-Under the `ccc-state` Docker volume (`/state` inside the container) - or
+Under the `vulncube-state` Docker volume (`/state` inside the container) - or
 `./state/` in local mode. All flat files, no database, bounded growth.
 
 ```
 state/
-├── ccc.lock                # flock fd, 0 bytes - L1 dedup
+├── vulncube.lock                # flock fd, 0 bytes - L1 dedup
 ├── last_run.txt            # one ISO-8601 UTC timestamp - written on full success
 ├── recent.json             # {cve_id: {hash, seen_at}}, rotates entries > 14 days
 ├── pending_batches.json    # accumulated digest entries per batch-mode product
@@ -495,11 +504,11 @@ Other defenses:
 ### systemd timer (recommended)
 
 ```bash
-sudo cp systemd/ccc.service systemd/ccc.timer /etc/systemd/system/
-sudo sed -i "s|/opt/ccc|$(pwd)|" /etc/systemd/system/ccc.service
+sudo cp systemd/vulncube.service systemd/vulncube.timer /etc/systemd/system/
+sudo sed -i "s|/opt/vulncube|$(pwd)|" /etc/systemd/system/vulncube.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now ccc.timer
-sudo systemctl list-timers ccc.timer
+sudo systemctl enable --now vulncube.timer
+sudo systemctl list-timers vulncube.timer
 ```
 
 `OnCalendar=hourly` with `RandomizedDelaySec=300` so deployments don't all hit
@@ -508,7 +517,7 @@ NVD at `:00`. `Persistent=true` catches up on missed runs after host reboot.
 ### cron
 
 ```cron
-15 * * * * cd /opt/ccc && /usr/bin/docker compose run --rm ccc run
+15 * * * * cd /opt/vulncube && /usr/bin/docker compose run --rm vulncube run
 ```
 
 Either way, the `flock` guard prevents overlap and the time math handles
@@ -521,15 +530,15 @@ missed runs up to `max_lookback_hours`.
 The commands you'll actually use:
 
 ```bash
-docker compose run --rm ccc validate       # check config + product CPEs + feeds + GHSA
-docker compose run --rm ccc test-webhook   # send a test message to your Chat space
-docker compose run --rm ccc test-feed      # fetch+filter feeds, print what would alert
-docker compose run --rm ccc test-ghsa      # fetch+gate GHSA advisories, print what would alert
-docker compose run --rm ccc run            # one poll cycle (this is what cron calls)
-docker compose run --rm ccc run --dry-run  # poll + print alerts, send nothing
+docker compose run --rm vulncube validate       # check config + product CPEs + feeds + GHSA
+docker compose run --rm vulncube test-webhook   # send a test message to your Chat space
+docker compose run --rm vulncube test-feed      # fetch+filter feeds, print what would alert
+docker compose run --rm vulncube test-ghsa      # fetch+gate GHSA advisories, print what would alert
+docker compose run --rm vulncube run            # one poll cycle (this is what cron calls)
+docker compose run --rm vulncube run --dry-run  # poll + print alerts, send nothing
 ```
 
-In local mode, replace `docker compose run --rm ccc` with `.venv/bin/ccc`.
+In local mode, replace `docker compose run --rm vulncube` with `.venv/bin/vulncube`.
 
 ### CLI exit codes
 
@@ -547,27 +556,27 @@ In local mode, replace `docker compose run --rm ccc` with `.venv/bin/ccc`.
 - **NVD assignment lag.** A CVE may be reserved at MITRE for days before NVD enriches it with CPEs. Without CPEs the matcher cannot link it to your product. Most major CVEs (Apache, Fortinet, Cisco) get CPEs within hours; some take days. There is no fix at this layer.
 - **`AWAITING_ANALYSIS` status.** NVD published the CVE but hasn't scored CVSS yet. The gate drops these UNLESS they are KEV-listed. `CVSS: N/A` is noise; KEV-bypass guarantees you still catch actively-exploited ones immediately.
 - **No CPE on the CVE.** Some CVEs never get CPEs (junk submissions, hardware-only bugs). The matcher cannot see them. Keyword fallback is intentionally not implemented to keep signal clean.
-- **CVSS version precedence.** A CVE can carry several CVSS metrics at once. ccc reads them in the order v3.1 → v4.0 → v3.0 → v2.0 and uses the first one present. v3.1 stays first so dual-scored CVEs keep the score you already triage against, and a CVE carrying only a CVSS 4.0 metric is scored instead of silently dropped. The vector from whichever metric wins is the one the gate and the unauthenticated filter read.
+- **CVSS version precedence.** A CVE can carry several CVSS metrics at once. vulncube reads them in the order v3.1 → v4.0 → v3.0 → v2.0 and uses the first one present. v3.1 stays first so dual-scored CVEs keep the score you already triage against, and a CVE carrying only a CVSS 4.0 metric is scored instead of silently dropped. The vector from whichever metric wins is the one the gate and the unauthenticated filter read.
 
 ---
 
 ## Project layout
 
 ```
-ccc/
+vulncube/
 ├── pyproject.toml            # 4 hash-pinned deps + project metadata
 ├── requirements.lock         # full transitive closure, multi-Python ABI hashes
 ├── README.md                 # this file
 ├── LICENSE                   # MIT (Zyenra Security)
 ├── setup.sh                  # auto-detect + install (docker mode or --local mode)
 ├── Dockerfile                # 2-stage, --require-hashes, non-root uid=1000
-├── docker-compose.yml        # 3 services: ccc, test, audit
+├── docker-compose.yml        # 3 services: vulncube, test, audit
 ├── Makefile                  # contributor targets (build / test / audit / shell / clean)
 ├── config/
 │   ├── config.example.yaml   # documented knobs
 │   ├── products.example.yaml # plain names + dict-override forms
 │   └── feeds.example.yaml    # custom Atom/RSS feed definitions (optional)
-├── ccc/                      # 10 modules, ~1800 LOC
+├── vulncube/                      # 10 modules, ~1800 LOC
 │   ├── cli.py                # click CLI: run, validate, test-webhook, version
 │   ├── config.py             # pydantic v2 models, CPE 2.3 validator
 │   ├── lock.py               # fcntl.flock guard - L1 dedup
@@ -588,8 +597,8 @@ ccc/
 ├── tests/
 │   └── test_dedup.py         # 10 tests: dedup, CPE case, HTML escape, dry-run, window math
 ├── systemd/
-│   ├── ccc.service           # Type=oneshot
-│   └── ccc.timer             # hourly + RandomizedDelaySec=300 + Persistent=true
+│   ├── vulncube.service           # Type=oneshot
+│   └── vulncube.timer             # hourly + RandomizedDelaySec=300 + Persistent=true
 └── scripts/
     ├── audit.sh              # independent hash verifier
     ├── collect_hashes.sh     # regenerate lockfile after version bump
@@ -604,7 +613,7 @@ Contributor commands (not needed for normal use):
 
 ```bash
 make audit      # SHA256 every pinned dep against PyPI
-make build      # build the ccc:local image
+make build      # build the vulncube:local image
 make test       # run the dedup test suite in container
 make shell      # interactive shell inside container
 make state      # dump state volume contents

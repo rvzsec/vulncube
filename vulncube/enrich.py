@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 
-from ccc._logging import log
+from vulncube._logging import log
 
 EPSS_URL = "https://api.first.org/data/v1/epss"
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -87,7 +87,7 @@ def fetch_kev(cache_dir: Path, timeout: float = 30.0) -> dict[str, str]:
 
     with httpx.Client(
         timeout=timeout,
-        headers={"Accept": "application/json", "User-Agent": "ccc/0.1"},
+        headers={"Accept": "application/json", "User-Agent": "vulncube/0.2"},
     ) as client:
         try:
             resp = client.get(KEV_URL)

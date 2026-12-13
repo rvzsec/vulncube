@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ccc"
+name = "vulncube"
 version = "0.2.0"
-description = "C³ - Continuous CVE Coverage. Polls NVD for CVEs matching your product list and alerts to Google Chat."
+description = "vulncube - Vulnerability alerts for the software you run. Polls NVD/GHSA/feeds for vulns matching your product list and alerts to Google Chat."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -35,11 +35,11 @@ dependencies = [
 ]
 
 [project.scripts]
-ccc = "ccc.cli:main"
+vulncube = "vulncube.cli:main"
 
 [project.urls]
-Repository = "https://github.com/rvzsec/ccc"
+Repository = "https://github.com/rvzsec/vulncube"
 
 [tool.setuptools.packages.find]
-include = ["ccc*"]
+include = ["vulncube*"]
 exclude = ["tests*"]

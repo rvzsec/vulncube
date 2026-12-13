@@ -4,14 +4,14 @@ Thank you for considering contributing to C³. This guide covers what you need t
 
 ## Where to start
 
-- **Bug reports and feature requests** - open a [GitHub Issue](https://github.com/rvzsec/ccc/issues).
+- **Bug reports and feature requests** - open a [GitHub Issue](https://github.com/rvzsec/vulncube/issues).
 - **Code contributions** - open a Pull Request against the `main` branch.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/rvzsec/ccc.git && cd ccc
-make build                  # build the ccc:local Docker image
+git clone https://github.com/rvzsec/vulncube.git && cd vulncube
+make build                  # build the vulncube:local Docker image
 make test                   # run the test suite
 ```
 
@@ -42,7 +42,7 @@ python -m unittest discover -v -s tests
 - Python 3.11+ with type annotations (`from __future__ import annotations`).
 - Strings from untrusted sources (NVD, CISA, product names) are HTML-escaped before rendering in cards.
 - `pydantic` models use `extra="forbid"` to catch misspelled config keys.
-- The `ccc/` package is the core library. `cli.py` handles CLI arg parsing and exit codes. `runner.py` is the pure orchestration layer.
+- The `vulncube/` package is the core library. `cli.py` handles CLI arg parsing and exit codes. `runner.py` is the pure orchestration layer.
 
 ## Pull request process
 

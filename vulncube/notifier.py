@@ -26,8 +26,8 @@ from typing import Any
 
 import httpx
 
-from ccc import cwe
-from ccc.matcher import Match
+from vulncube import cwe
+from vulncube.matcher import Match
 
 
 class NotifyError(Exception):
@@ -281,7 +281,7 @@ def _dry_run_digest_render(
 
 def send_test(webhook_url: str, dry_run: bool = False, timeout: float = 15.0) -> None:
     """Send a plain webhook verification message."""
-    payload = {"text": "ccc: webhook reachable. Future alerts will be CVE advisories."}
+    payload = {"text": "vulncube: webhook reachable. Future alerts will be CVE advisories."}
     if dry_run:
         print("DRY RUN: would POST")
         print(json.dumps(payload, indent=2))
@@ -319,7 +319,7 @@ SEVERITY_COLOR = {
 ACCENT_LINE = "\u2501" * 20  # ━━━━━━━━━━━━━━━━━━━━
 
 
-# CWE short-name table moved to ccc/cwe.py so the notifier stays focused
+# CWE short-name table moved to vulncube/cwe.py so the notifier stays focused
 # on formatting + transport. Lookup via cwe.lookup(cwe_id).
 
 

@@ -1,6 +1,6 @@
-# C3 - products.yaml
+# vulncube - products.yaml
 #
-# Just write product names. ccc resolves them to canonical CPEs at startup
+# Just write product names. vulncube resolves them to canonical CPEs at startup
 # via the NVD CPE Dictionary API and caches the result in your state dir
 # (`/state/cpe_cache.json` in docker mode, `./state/cpe_cache.json` in local
 # mode). CPEs are immutable identifiers so the cache is permanent. No need
@@ -61,7 +61,7 @@ categories:
 
 products:
   # ----- plain names: auto-resolved at startup -----
-  # ccc looks each one up at NVD's CPE Dictionary API and caches the result.
+  # vulncube looks each one up at NVD's CPE Dictionary API and caches the result.
   # These have been verified to resolve unambiguously.
   # Plain names always use the `default` category (individual alerts).
   - jenkins

@@ -3,7 +3,7 @@
 """HTML-source tests: text extraction, id extraction (incl. in attributes),
 match gate, page-change mode, signal resolution, runner dedup.
 
-No network: ccc.feeds.html._get is patched to return canned HTML, and the
+No network: vulncube.feeds.html._get is patched to return canned HTML, and the
 enrich/advisory lookups are patched.
 """
 from __future__ import annotations
@@ -15,11 +15,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from ccc.config import Config, DEFAULT_CATEGORY
-from ccc.feeds.config import FeedSource
-from ccc.feeds.enrichbridge import CveSignal
-from ccc.feeds.fetch import FeedEntry
-from ccc.feeds.html import (
+from vulncube.config import Config, DEFAULT_CATEGORY
+from vulncube.feeds.config import FeedSource
+from vulncube.feeds.enrichbridge import CveSignal
+from vulncube.feeds.fetch import FeedEntry
+from vulncube.feeds.html import (
     _classify,
     fetch_html_entries,
     html_to_text,
@@ -71,7 +71,7 @@ class TextTest(unittest.TestCase):
 
 class FetchTest(unittest.TestCase):
     def _fetch(self, src):
-        with patch("ccc.feeds.html._get", return_value=SAMPLE):
+        with patch("vulncube.feeds.html._get", return_value=SAMPLE):
             return fetch_html_entries(src)
 
     def test_identifier_mode_extracts_from_attributes(self) -> None:
@@ -138,14 +138,14 @@ class ResolveTest(unittest.TestCase):
     def test_cve_enriched(self) -> None:
         src = _src(enrich=True, extract={"c": {"from": "content", "regex": "CVE"}})
         fake = [CveSignal(cve_id="CVE-2026-1", cvss_score=9.1, cvss_severity="critical")]
-        with patch("ccc.feeds.html.enrich_cves", return_value=fake) as m:
+        with patch("vulncube.feeds.html.enrich_cves", return_value=fake) as m:
             sigs = resolve_html_signals(self._entry("CVE-2026-1", "cve"), src, self.sd, None, None)
         m.assert_called_once()
         self.assertEqual(sigs[0].cvss_score, 9.1)
 
     def test_cve_bare_when_enrich_off(self) -> None:
         src = _src(enrich=False, extract={"c": {"from": "content", "regex": "CVE"}})
-        with patch("ccc.feeds.html.enrich_cves") as m:
+        with patch("vulncube.feeds.html.enrich_cves") as m:
             sigs = resolve_html_signals(self._entry("CVE-2026-1", "cve"), src, self.sd, None, None)
         m.assert_not_called()
         self.assertEqual(sigs[0].cve_id, "CVE-2026-1")
@@ -155,7 +155,7 @@ class ResolveTest(unittest.TestCase):
         src = _src(enrich=True, extract={"g": {"from": "content", "regex": "GHSA"}})
         adv = {"ghsa_id": "GHSA-aaaa-bbbb-cccc", "cve_id": "CVE-2026-5",
                "severity": "high", "cvss": {"score": 7.5, "vector_string": "V"}}
-        with patch("ccc.feeds.ghsa.fetch_advisory", return_value=adv):
+        with patch("vulncube.feeds.ghsa.fetch_advisory", return_value=adv):
             sigs = resolve_html_signals(
                 self._entry("GHSA-aaaa-bbbb-cccc", "ghsa"), src, self.sd, None, None
             )
@@ -164,7 +164,7 @@ class ResolveTest(unittest.TestCase):
 
     def test_ghsa_falls_back_to_bare_on_lookup_failure(self) -> None:
         src = _src(enrich=True, extract={"g": {"from": "content", "regex": "GHSA"}})
-        with patch("ccc.feeds.ghsa.fetch_advisory", return_value=None):
+        with patch("vulncube.feeds.ghsa.fetch_advisory", return_value=None):
             sigs = resolve_html_signals(
                 self._entry("GHSA-aaaa-bbbb-cccc", "ghsa"), src, self.sd, None, None
             )
@@ -175,7 +175,7 @@ class ResolveTest(unittest.TestCase):
         src = _src(enrich=True)
         entry = self._entry("", "page", content="fixed CVE-2026-0007 and CVE-2026-0008")
         fake = [CveSignal(cve_id="CVE-2026-0007"), CveSignal(cve_id="CVE-2026-0008")]
-        with patch("ccc.feeds.html.enrich_cves", return_value=fake) as m:
+        with patch("vulncube.feeds.html.enrich_cves", return_value=fake) as m:
             resolve_html_signals(entry, src, self.sd, None, None)
         self.assertEqual(sorted(m.call_args[0][0]), ["CVE-2026-0007", "CVE-2026-0008"])
 
@@ -218,13 +218,13 @@ class RunnerTest(unittest.TestCase):
         )
 
     def _run(self, now, feed, alert_mock):
-        from ccc.runner import run_once
+        from vulncube.runner import run_once
         _FakeDatetime._now = now
         with (
-            patch("ccc.runner.NvdClient", _FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.feeds.html._get", return_value=SAMPLE),
-            patch("ccc.feeds.notify.send_feed_alert", alert_mock),
+            patch("vulncube.runner.NvdClient", _FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.feeds.html._get", return_value=SAMPLE),
+            patch("vulncube.feeds.notify.send_feed_alert", alert_mock),
         ):
             return run_once(self._cfg(), [], dry_run=False, feeds=[feed])
 

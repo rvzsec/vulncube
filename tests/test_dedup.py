@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from ccc.state import (
+from vulncube.state import (
     check_and_mark,
     compute_window,
     load_recent,
@@ -61,7 +61,7 @@ def nvd_query(start: datetime, end: datetime) -> list[tuple]:
 
 class DedupTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="ccc-test-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="vulncube-test-"))
 
     def tearDown(self) -> None:
         import shutil
@@ -168,7 +168,7 @@ class CpeCaseMismatchTest(unittest.TestCase):
     must lowercase both sides for triple + version-pin comparisons."""
 
     def _make_cve(self, cve_cpe: str) -> Any:
-        from ccc.nvd import CpeMatch, NvdCve
+        from vulncube.nvd import CpeMatch, NvdCve
         return NvdCve(
             cve_id="CVE-TEST-CASE",
             published=utc("2025-01-01T00:00:00"),
@@ -182,8 +182,8 @@ class CpeCaseMismatchTest(unittest.TestCase):
         )
 
     def test_triple_match_when_nvd_uppercases_vendor(self) -> None:
-        from ccc.config import Product
-        from ccc.matcher import match_cve
+        from vulncube.config import Product
+        from vulncube.matcher import match_cve
 
         cve = self._make_cve("cpe:2.3:a:Apache:Log4j:2.14.1:*:*:*:*:*:*:*")
         product = Product(name="Apache Log4j", cpe="cpe:2.3:a:apache:log4j:*")
@@ -192,8 +192,8 @@ class CpeCaseMismatchTest(unittest.TestCase):
                          "triple match must work when NVD returns mixed-case CPE")
 
     def test_version_pin_match_when_nvd_uppercases(self) -> None:
-        from ccc.config import Product
-        from ccc.matcher import match_cve
+        from vulncube.config import Product
+        from vulncube.matcher import match_cve
 
         cve = self._make_cve("cpe:2.3:a:Apache:Log4j:2.14.1:Update1:*:*:*:*:*:*")
         product = Product(
@@ -205,8 +205,8 @@ class CpeCaseMismatchTest(unittest.TestCase):
                          "version-pin match must lowercase both sides")
 
     def test_part_slot_case_insensitive(self) -> None:
-        from ccc.config import Product
-        from ccc.matcher import match_cve
+        from vulncube.config import Product
+        from vulncube.matcher import match_cve
 
         # Edge case: NVD ships "A" instead of "a" for the part slot.
         cve = self._make_cve("cpe:2.3:A:apache:log4j:*:*:*:*:*:*:*:*")
@@ -220,9 +220,9 @@ class NotifierTest(unittest.TestCase):
     """Oracle audit J5+J6: dry-run must not crash; HTML escape must work."""
 
     def _sample_match(self, description: str = "test", products: list | None = None):
-        from ccc.config import Product
-        from ccc.matcher import Match
-        from ccc.nvd import CpeMatch, NvdCve
+        from vulncube.config import Product
+        from vulncube.matcher import Match
+        from vulncube.nvd import CpeMatch, NvdCve
         cve = NvdCve(
             cve_id="CVE-2099-0001",
             published=utc("2025-01-01T00:00:00"),
@@ -240,14 +240,14 @@ class NotifierTest(unittest.TestCase):
     def test_dry_run_does_not_crash_with_real_match(self) -> None:
         """Regression: payload has no top-level 'text' key but dry-run used to
         print payload['text']. Oracle audit D6/J5."""
-        from ccc.notifier import send_alert
+        from vulncube.notifier import send_alert
         # Should NOT raise. Uses fake URL because dry_run skips network.
         send_alert("http://unused", self._sample_match(), is_update=False, dry_run=True)
 
     def test_html_in_description_is_escaped(self) -> None:
         """Untrusted NVD description must not be rendered as HTML.
         Oracle audit D1/J6."""
-        from ccc.notifier import _build_payload
+        from vulncube.notifier import _build_payload
         malicious = '</font><a href="https://attacker.example">click</a>'
         match = self._sample_match(description=malicious)
         payload = _build_payload(match, is_update=False)
@@ -258,8 +258,8 @@ class NotifierTest(unittest.TestCase):
                       "the < character from the description must be escaped")
 
     def test_html_in_product_name_is_escaped(self) -> None:
-        from ccc.config import Product
-        from ccc.notifier import _build_payload
+        from vulncube.config import Product
+        from vulncube.notifier import _build_payload
         sneaky_product = Product(name="AT&T <Gear>", cpe="cpe:2.3:a:acme:widget:*")
         match = self._sample_match(products=[sneaky_product])
         payload = _build_payload(match, is_update=False)
@@ -272,7 +272,7 @@ class WindowMathTest(unittest.TestCase):
     """Window math regressions for compute_window and last_run round-trip."""
 
     def setUp(self) -> None:
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="ccc-window-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="vulncube-window-"))
 
     def tearDown(self) -> None:
         import shutil

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Zyenra Security
-"""C³ - Continuous CVE Coverage."""
+"""vulncube - Vulnerability alerts for the software you run."""
 
 __version__ = "0.2.0"
-__brand__ = "c\u00b3"
+__brand__ = "vulncube"

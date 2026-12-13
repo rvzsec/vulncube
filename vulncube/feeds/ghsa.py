@@ -5,7 +5,7 @@
 GitHub's Advisory Database publishes ecosystem-scoped vulnerability advisories
 that routinely land BEFORE the matching CVE appears in NVD. It exposes them as
 a JSON REST API, not an Atom/RSS feed, so the Atom/RSS feed reader in
-`ccc.feeds.fetch` cannot consume it - this module is the JSON equivalent.
+`vulncube.feeds.fetch` cannot consume it - this module is the JSON equivalent.
 
 Ecosystem-agnostic by design: `ecosystem` is required (no default) and accepts
 any GHSA ecosystem (see GHSA_ECOSYSTEMS). No ecosystem is privileged in the
@@ -42,8 +42,8 @@ import httpx
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ccc._logging import log
-from ccc.config import (
+from vulncube._logging import log
+from vulncube.config import (
     DEFAULT_CATEGORY,
     SEVERITY_SCORES,
     AlertMode,
@@ -51,8 +51,8 @@ from ccc.config import (
     Category,
     Severity,
 )
-from ccc.feeds.enrichbridge import CveSignal
-from ccc.feeds.fetch import FeedEntry
+from vulncube.feeds.enrichbridge import CveSignal
+from vulncube.feeds.fetch import FeedEntry
 
 # GitHub's documented advisory ecosystems (the `ecosystem` query parameter).
 GHSA_ECOSYSTEMS = frozenset(
@@ -180,7 +180,7 @@ def fetch_ghsa(
     source: GhsaSource,
     token: str | None = None,
     timeout: float = 30.0,
-    user_agent: str = "ccc/0.1 (+https://github.com/rvzsec/ccc)",
+    user_agent: str = "vulncube/0.2 (+https://github.com/rvzsec/vulncube)",
 ) -> list[dict[str, Any]]:
     """GET the newest advisories for `source.ecosystem`. Raises GhsaError.
 
@@ -315,7 +315,7 @@ def fetch_advisory(
     ghsa_id: str,
     token: str | None = None,
     timeout: float = 20.0,
-    user_agent: str = "ccc/0.1 (+https://github.com/rvzsec/ccc)",
+    user_agent: str = "vulncube/0.2 (+https://github.com/rvzsec/vulncube)",
 ) -> dict[str, Any] | None:
     """Look up one advisory by GHSA id. Returns the advisory dict, or None.
 

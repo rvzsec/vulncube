@@ -10,11 +10,11 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from ccc.feeds.config import load_feeds
-from ccc.feeds.fetch import FeedError, parse_feed
-from ccc.feeds.filter import entry_matches, run_extracts
-from ccc.config import Category
-from ccc.state import (
+from vulncube.feeds.config import load_feeds
+from vulncube.feeds.fetch import FeedError, parse_feed
+from vulncube.feeds.filter import entry_matches, run_extracts
+from vulncube.config import Category
+from vulncube.state import (
     FEED_SEEN_GRACE,
     check_and_mark_feed,
     hash_feed_entry,
@@ -164,7 +164,7 @@ class FilterTest(unittest.TestCase):
 
 class DedupTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="ccc-feed-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="vulncube-feed-"))
 
     def tearDown(self) -> None:
         import shutil
@@ -248,9 +248,9 @@ class DedupTest(unittest.TestCase):
 
 class BatchDigestTest(unittest.TestCase):
     def test_entry_to_pending_and_digest_card(self) -> None:
-        from ccc.feeds.enrichbridge import CveSignal
-        from ccc.feeds.fetch import FeedEntry
-        from ccc.feeds.notify import _build_feed_digest_payload, entry_to_pending
+        from vulncube.feeds.enrichbridge import CveSignal
+        from vulncube.feeds.fetch import FeedEntry
+        from vulncube.feeds.notify import _build_feed_digest_payload, entry_to_pending
 
         e = FeedEntry(
             item_id="id-1",
@@ -276,8 +276,8 @@ class BatchDigestTest(unittest.TestCase):
 
 class CardSafetyTest(unittest.TestCase):
     def test_html_escaped_in_card(self) -> None:
-        from ccc.feeds.fetch import FeedEntry
-        from ccc.feeds.notify import _build_feed_payload
+        from vulncube.feeds.fetch import FeedEntry
+        from vulncube.feeds.notify import _build_feed_payload
 
         entry = FeedEntry(
             item_id="x",

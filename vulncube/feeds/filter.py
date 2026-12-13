@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import re
 
-from ccc.feeds.config import ExtractRule, MatchCondition, MatchRule
-from ccc.feeds.fetch import FeedEntry
+from vulncube.feeds.config import ExtractRule, MatchCondition, MatchRule
+from vulncube.feeds.fetch import FeedEntry
 
 
 def entry_matches(entry: FeedEntry, rule: MatchRule | None) -> bool:

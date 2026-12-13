@@ -17,10 +17,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ccc._logging import log
-from ccc.enrich import EnrichError, fetch_epss, fetch_kev
-from ccc.nvd import NvdClient, NvdError
-from ccc.state import _atomic_write
+from vulncube._logging import log
+from vulncube.enrich import EnrichError, fetch_epss, fetch_kev
+from vulncube.nvd import NvdClient, NvdError
+from vulncube.state import _atomic_write
 
 # Cap enrichment per entry so a release listing 30 CVEs doesn't stall the run
 # on paced NVD calls. The rest still appear in the card as bare IDs.

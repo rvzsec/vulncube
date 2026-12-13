@@ -7,7 +7,7 @@
 # re-run `make audit` to verify the SHA256s independently.
 set -euo pipefail
 
-WORKDIR=/tmp/ccc-collect
+WORKDIR=/tmp/vulncube-collect
 mkdir -p "$WORKDIR"
 cd "$WORKDIR"
 

@@ -1,4 +1,4 @@
-### ccc - secrets & runtime ###############################################
+### vulncube - secrets & runtime ###############################################
 # Real config files - only the .example versions are committed.
 # Secrets (NVD API key, Google Chat webhook) live here.
 config/config.yaml
@@ -24,7 +24,7 @@ state/recent.json
 state/last_run.txt
 state/kev.json
 state/cpe_cache.json
-state/ccc.lock
+state/vulncube.lock
 # Generic lock files at repo root are runtime artifacts, NOT requirements.lock.
 /*.lock
 # requirements.lock IS the supply-chain integrity manifest - must be committed.

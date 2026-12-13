@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ccc.config import Config, Product, SEVERITY_SCORES
-from ccc.nvd import NvdCve
+from vulncube.config import Config, Product, SEVERITY_SCORES
+from vulncube.nvd import NvdCve
 
 
 @dataclass

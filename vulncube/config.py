@@ -183,17 +183,17 @@ class Config(BaseModel):
     # KEV added, vulnStatus moved, etc.). Most teams don't act on these, so
     # the default is false. Set to true if you want the noise.
     alert_on_update: bool = False
-    state_dir: Path = Field(default=Path.home() / ".local/state/ccc")
-    products_file: Path = Field(default=Path.home() / ".config/ccc/products.yaml")
+    state_dir: Path = Field(default=Path.home() / ".local/state/vulncube")
+    products_file: Path = Field(default=Path.home() / ".config/vulncube/products.yaml")
     feeds_file: Path = Field(
-        default=Path.home() / ".config/ccc/feeds.yaml",
+        default=Path.home() / ".config/vulncube/feeds.yaml",
         description=(
             "Optional custom-feed definitions (Atom/RSS). Missing file = no "
             "feeds configured; C³ runs NVD-only exactly as before."
         ),
     )
     ghsa_file: Path = Field(
-        default=Path.home() / ".config/ccc/ghsa.yaml",
+        default=Path.home() / ".config/vulncube/ghsa.yaml",
         description=(
             "Optional GitHub Security Advisory sources (ecosystem-scoped, e.g. "
             "composer/npm/pip). Missing file = no GHSA sources configured."

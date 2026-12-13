@@ -1,9 +1,9 @@
-# /etc/systemd/system/ccc.timer
+# /etc/systemd/system/vulncube.timer
 #
-# Hourly scheduler for ccc.service.
+# Hourly scheduler for vulncube.service.
 #
 # RandomizedDelaySec=300 spreads load — don't hammer NVD at HH:00:00 from
-# every ccc deployment in the world.
+# every vulncube deployment in the world.
 #
 # Persistent=true means if the host was down at the scheduled time, the
 # service fires once on next boot to catch up. last_run.txt + the 24h
@@ -11,13 +11,13 @@
 
 [Unit]
 Description=Run C\u00b3 hourly
-Documentation=https://github.com/rvz/ccc
+Documentation=https://github.com/rvz/vulncube
 
 [Timer]
 OnCalendar=hourly
 RandomizedDelaySec=300
 Persistent=true
-Unit=ccc.service
+Unit=vulncube.service
 
 [Install]
 WantedBy=timers.target

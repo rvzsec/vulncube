@@ -1,34 +1,34 @@
-# /etc/systemd/system/ccc.service
+# /etc/systemd/system/vulncube.service
 #
 # One-shot service that runs C³ via docker compose.
-# Paired with ccc.timer for scheduling.
+# Paired with vulncube.timer for scheduling.
 #
 # Install:
-#   sudo cp systemd/ccc.service /etc/systemd/system/
-#   sudo cp systemd/ccc.timer   /etc/systemd/system/
+#   sudo cp systemd/vulncube.service /etc/systemd/system/
+#   sudo cp systemd/vulncube.timer   /etc/systemd/system/
 #   sudo systemctl daemon-reload
-#   sudo systemctl enable --now ccc.timer
+#   sudo systemctl enable --now vulncube.timer
 #
-# Edit WorkingDirectory to point at your clone of the ccc repo.
+# Edit WorkingDirectory to point at your clone of the vulncube repo.
 
 [Unit]
 Description=C\u00b3 CVE poll cycle
-Documentation=https://github.com/rvz/ccc
+Documentation=https://github.com/rvz/vulncube
 After=docker.service network-online.target
 Requires=docker.service
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/ccc
-ExecStart=/usr/bin/docker compose run --rm ccc run
+WorkingDirectory=/opt/vulncube
+ExecStart=/usr/bin/docker compose run --rm vulncube run
 
 # Hardening — service runs as root (needs docker socket) but we lock down
 # what root can do here.
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/ccc
+ReadWritePaths=/opt/vulncube
 PrivateTmp=true
 ProtectKernelTunables=true
 ProtectKernelModules=true

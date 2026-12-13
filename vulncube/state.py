@@ -3,7 +3,7 @@
 """Persistent state - three flat files, no database.
 
 state_dir/
-├── ccc.lock        # flock handle (managed by lock.py)
+├── vulncube.lock        # flock handle (managed by lock.py)
 ├── last_run.txt    # single ISO-8601 UTC timestamp of last SUCCESSFUL run
 ├── recent.json     # {cve_id: {hash, seen_at}} - rotated at 14 days
 └── audit.jsonl     # append-only log of every alert sent
@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from ccc._logging import log
+from vulncube._logging import log
 
 # Hash cache rotation: entries older than this are pruned on every write.
 RECENT_TTL = timedelta(days=14)

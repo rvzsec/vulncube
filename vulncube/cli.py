@@ -22,9 +22,9 @@ from pathlib import Path
 
 import click
 
-from ccc import __brand__, __version__
-from ccc._logging import configure as configure_logging
-from ccc.config import (
+from vulncube import __brand__, __version__
+from vulncube._logging import configure as configure_logging
+from vulncube.config import (
     AlertMode,
     BatchPeriod,
     Config,
@@ -33,20 +33,20 @@ from ccc.config import (
     load_categories_and_products,
     load_config,
 )
-from ccc.feeds.config import FeedSource, load_feeds
-from ccc.feeds.ghsa import GhsaSource, load_ghsa
-from ccc.notifier import NotifyError, send_test
-from ccc.resolver import ResolveError, resolve_names
-from ccc.lock import acquire_or_exit
-from ccc.runner import RunnerError, run_once
+from vulncube.feeds.config import FeedSource, load_feeds
+from vulncube.feeds.ghsa import GhsaSource, load_ghsa
+from vulncube.notifier import NotifyError, send_test
+from vulncube.resolver import ResolveError, resolve_names
+from vulncube.lock import acquire_or_exit
+from vulncube.runner import RunnerError, run_once
 
 DEFAULT_CONFIG = Path(
-    os.environ.get("CCC_CONFIG", str(Path.home() / ".config/ccc/config.yaml"))
+    os.environ.get("VULNCUBE_CONFIG", str(Path.home() / ".config/vulncube/config.yaml"))
 )
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name=f"ccc ({__brand__})")
+@click.version_option(__version__, prog_name=__brand__)
 @click.option(
     "--verbose",
     "-v",
@@ -55,14 +55,14 @@ DEFAULT_CONFIG = Path(
     help="Enable DEBUG-level logging on stderr.",
 )
 def main(verbose: bool) -> None:
-    """C³ - Continuous CVE Coverage. Polls NVD for matches and alerts Google Chat."""
+    """vulncube - Vulnerability alerts for the software you run. Polls NVD/GHSA/feeds for matches and alerts Google Chat."""
     configure_logging(verbose=verbose)
 
 
 @main.command("version")
 def version_cmd() -> None:
     """Print version."""
-    click.echo(f"ccc ({__brand__}) {__version__}")
+    click.echo(f"{__brand__} {__version__}")
 
 
 @main.command("run")
@@ -88,11 +88,11 @@ def run_cmd(config_path: Path, dry_run: bool) -> None:
     ghsa = _load_ghsa_or_die(cfg)
 
     # Acquire lock BEFORE any I/O. Released on process exit.
-    lock = acquire_or_exit(cfg.state_dir / "ccc.lock")
+    lock = acquire_or_exit(cfg.state_dir / "vulncube.lock")
     try:
         run_once(cfg, products, dry_run, feeds=feeds, ghsa=ghsa)
     except RunnerError as e:
-        click.echo(f"ccc: {e}", err=True)
+        click.echo(f"vulncube: {e}", err=True)
         sys.exit(e.exit_code)
     finally:
         lock.release()
@@ -125,7 +125,7 @@ def validate_cmd(config_path: Path) -> None:
     if any(s in webhook for s in placeholder_signals):
         click.echo("")
         click.echo(
-            "ccc: WARN: google_chat_webhook looks like the example placeholder. "
+            "vulncube: WARN: google_chat_webhook looks like the example placeholder. "
             "Edit config/config.yaml and paste your real Incoming Webhook URL "
             "from your Chat space (Apps & integrations -> Webhooks).",
             err=True,
@@ -136,25 +136,25 @@ def validate_cmd(config_path: Path) -> None:
     ghsa = _load_ghsa_or_die(cfg)
 
     click.echo("")
-    click.echo(f"ccc: validation OK. {len(products)} product(s) ready to monitor:")
+    click.echo(f"vulncube: validation OK. {len(products)} product(s) ready to monitor:")
     for p in products:
         click.echo(f"  - {p.name}  ->  {p.cpe}")
     if feeds:
         click.echo("")
-        click.echo(f"ccc: {len(feeds)} feed(s) configured:")
+        click.echo(f"vulncube: {len(feeds)} feed(s) configured:")
         for feed in feeds:
             enr = " [enrich]" if feed.enrich else ""
             click.echo(f"  - {feed.name}  ({feed.format}){enr}  ->  {feed.url}")
     if ghsa:
         click.echo("")
-        click.echo(f"ccc: {len(ghsa)} GHSA source(s) configured:")
+        click.echo(f"vulncube: {len(ghsa)} GHSA source(s) configured:")
         for src in ghsa:
             pkgs = f" packages={src.packages}" if src.packages else " (whole ecosystem)"
             enr = " [enrich]" if src.enrich else ""
             click.echo(f"  - {src.name}  ({src.ecosystem}, floor={src.severity_floor}){enr}{pkgs}")
     click.echo("")
     click.echo("Config + webhook URL syntax also valid (webhook deliverability")
-    click.echo("not tested here; use 'ccc test-webhook' for that).")
+    click.echo("not tested here; use 'vulncube test-webhook' for that).")
 
 
 @main.command("test-webhook")
@@ -171,9 +171,9 @@ def test_webhook_cmd(config_path: Path, dry_run: bool) -> None:
     cfg = _load_or_die(config_path)
     try:
         send_test(str(cfg.google_chat_webhook), dry_run=dry_run)
-        click.echo("ccc: webhook test " + ("dry-run OK." if dry_run else "delivered."))
+        click.echo("vulncube: webhook test " + ("dry-run OK." if dry_run else "delivered."))
     except NotifyError as e:
-        click.echo(f"ccc: webhook test FAILED: {e}", err=True)
+        click.echo(f"vulncube: webhook test FAILED: {e}", err=True)
         sys.exit(3)
 
 
@@ -191,20 +191,20 @@ def test_feed_cmd(config_path: Path, feed_name: str | None) -> None:
 
     The feed analogue of test-webhook: use it to author match:/extract: rules.
     """
-    from ccc.feeds.fetch import FeedError, fetch_feed
-    from ccc.feeds.filter import entry_matches, run_extracts
-    from ccc.feeds.html import fetch_html_entries
+    from vulncube.feeds.fetch import FeedError, fetch_feed
+    from vulncube.feeds.filter import entry_matches, run_extracts
+    from vulncube.feeds.html import fetch_html_entries
 
     cfg = _load_or_die(config_path)
     feeds = _load_feeds_or_die(cfg)
     if not feeds:
-        click.echo("ccc: no feeds configured (feeds.yaml missing or empty).", err=True)
+        click.echo("vulncube: no feeds configured (feeds.yaml missing or empty).", err=True)
         sys.exit(1)
 
     if feed_name is not None:
         feeds = [f for f in feeds if f.name == feed_name]
         if not feeds:
-            click.echo(f"ccc: no feed named {feed_name!r}.", err=True)
+            click.echo(f"vulncube: no feed named {feed_name!r}.", err=True)
             sys.exit(1)
 
     for feed in feeds:
@@ -246,18 +246,18 @@ def test_ghsa_cmd(config_path: Path, src_name: str | None) -> None:
 
     The GHSA analogue of test-feed: use it to tune ecosystem/package/floor.
     """
-    from ccc.feeds.ghsa import GhsaError, advisory_passes, advisory_to_entry, fetch_ghsa
+    from vulncube.feeds.ghsa import GhsaError, advisory_passes, advisory_to_entry, fetch_ghsa
 
     cfg = _load_or_die(config_path)
     sources = _load_ghsa_or_die(cfg)
     if not sources:
-        click.echo("ccc: no GHSA sources configured (ghsa.yaml missing or empty).", err=True)
+        click.echo("vulncube: no GHSA sources configured (ghsa.yaml missing or empty).", err=True)
         sys.exit(1)
 
     if src_name is not None:
         sources = [s for s in sources if s.name == src_name]
         if not sources:
-            click.echo(f"ccc: no GHSA source named {src_name!r}.", err=True)
+            click.echo(f"vulncube: no GHSA source named {src_name!r}.", err=True)
             sys.exit(1)
 
     for src in sources:
@@ -280,17 +280,17 @@ def test_ghsa_cmd(config_path: Path, src_name: str | None) -> None:
 
 
 # ---------- helpers ----------
-# Orchestration moved to ccc/runner.py. cli.py only handles argparse,
+# Orchestration moved to vulncube/runner.py. cli.py only handles argparse,
 # config loading, lock acquisition, and exit-code mapping.
 
 def _load_or_die(path: Path) -> Config:
     try:
         return load_config(path)
     except FileNotFoundError:
-        click.echo(f"ccc: config not found: {path}", err=True)
+        click.echo(f"vulncube: config not found: {path}", err=True)
         sys.exit(1)
     except Exception as e:
-        click.echo(f"ccc: config invalid ({path}): {e}", err=True)
+        click.echo(f"vulncube: config invalid ({path}): {e}", err=True)
         sys.exit(1)
 
 
@@ -307,10 +307,10 @@ def _load_products_or_die(cfg: Config) -> list[Product]:
     try:
         categories, raw_entries = load_categories_and_products(path)
     except FileNotFoundError:
-        click.echo(f"ccc: products file not found: {path}", err=True)
+        click.echo(f"vulncube: products file not found: {path}", err=True)
         sys.exit(1)
     except Exception as e:
-        click.echo(f"ccc: products invalid ({path}): {e}", err=True)
+        click.echo(f"vulncube: products invalid ({path}): {e}", err=True)
         sys.exit(1)
 
     # Split entries: plain strings need resolution, dicts pass through.
@@ -340,13 +340,13 @@ def _load_products_or_die(cfg: Config) -> list[Product]:
                 nvd_api_key=cfg.nvd_api_key,
             )
         except ResolveError as e:
-            click.echo(f"ccc: CPE resolution failed:\n{e}", err=True)
+            click.echo(f"vulncube: CPE resolution failed:\n{e}", err=True)
             sys.exit(1)
 
         # Show operator what resolved to what so they can sanity-check.
         for r in resolutions:
             tag = "[cached]" if r.source == "cache" else "[NVD]"
-            click.echo(f"ccc: resolved {tag} {r.name!r} -> {r.cpe}")
+            click.echo(f"vulncube: resolved {tag} {r.name!r} -> {r.cpe}")
 
     default_cat = categories["default"]
     products: list[Product] = []
@@ -365,7 +365,7 @@ def _load_products_or_die(cfg: Config) -> list[Product]:
             )
         except Exception as e:
             click.echo(
-                f"ccc: resolved CPE for {r.name!r} failed validation: {e}",
+                f"vulncube: resolved CPE for {r.name!r} failed validation: {e}",
                 err=True,
             )
             sys.exit(1)
@@ -381,11 +381,11 @@ def _load_products_or_die(cfg: Config) -> list[Product]:
                 )
             )
         except Exception as e:
-            click.echo(f"ccc: override CPE {cpe!r} invalid: {e}", err=True)
+            click.echo(f"vulncube: override CPE {cpe!r} invalid: {e}", err=True)
             sys.exit(1)
 
     if not products:
-        click.echo("ccc: products list is empty", err=True)
+        click.echo("vulncube: products list is empty", err=True)
         sys.exit(1)
     return products
 
@@ -405,14 +405,14 @@ def _load_feeds_or_die(cfg: Config) -> list[FeedSource]:
     except Exception:
         # If products.yaml has no categories (or is itself broken), fall back
         # to just the implicit default so a feed-only config still validates.
-        from ccc.config import DEFAULT_CATEGORY, Category
+        from vulncube.config import DEFAULT_CATEGORY, Category
 
         categories = {DEFAULT_CATEGORY: Category(name=DEFAULT_CATEGORY)}
 
     try:
         return load_feeds(path, categories)
     except Exception as e:
-        click.echo(f"ccc: feeds invalid ({path}): {e}", err=True)
+        click.echo(f"vulncube: feeds invalid ({path}): {e}", err=True)
         sys.exit(1)
 
 
@@ -429,14 +429,14 @@ def _load_ghsa_or_die(cfg: Config) -> list[GhsaSource]:
     try:
         categories, _ = load_categories_and_products(cfg.products_file)
     except Exception:
-        from ccc.config import DEFAULT_CATEGORY, Category
+        from vulncube.config import DEFAULT_CATEGORY, Category
 
         categories = {DEFAULT_CATEGORY: Category(name=DEFAULT_CATEGORY)}
 
     try:
         return load_ghsa(path, categories)
     except Exception as e:
-        click.echo(f"ccc: GHSA sources invalid ({path}): {e}", err=True)
+        click.echo(f"vulncube: GHSA sources invalid ({path}): {e}", err=True)
         sys.exit(1)
 
 

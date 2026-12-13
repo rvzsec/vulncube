@@ -2,11 +2,11 @@
 #
 # Three-stage build:
 #   stage 1 (deps):    pip install pinned wheels under --require-hashes
-#   stage 2 (runtime): production image - ccc package only, NO tests
+#   stage 2 (runtime): production image - vulncube package only, NO tests
 #   stage 3 (test):    derives from runtime, adds tests/ - used by `make test`
 #
 # docker-compose targets:
-#   service `ccc`   -> runtime stage (default; tests/ NOT present)
+#   service `vulncube`   -> runtime stage (default; tests/ NOT present)
 #   service `test`  -> test stage (tests/ added on top of runtime)
 #
 # Nothing runs on the host. All pip activity is confined to the build container.
@@ -48,10 +48,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
- && groupadd --system --gid 1000 ccc \
- && useradd --system --uid 1000 --gid ccc --home /app --shell /sbin/nologin ccc \
+ && groupadd --system --gid 1000 vulncube \
+ && useradd --system --uid 1000 --gid vulncube --home /app --shell /sbin/nologin vulncube \
  && mkdir -p /state /config /app \
- && chown -R ccc:ccc /state /config /app
+ && chown -R vulncube:vulncube /state /config /app
 
 # Site-packages from stage 1 (hash-verified).
 COPY --from=deps /build/site-packages /opt/site-packages
@@ -59,15 +59,15 @@ COPY --from=deps /build/site-packages /opt/site-packages
 WORKDIR /app
 
 # Source code last (changes most often, cache-friendliest position).
-COPY --chown=ccc:ccc ccc/ /app/ccc/
-COPY --chown=ccc:ccc pyproject.toml /app/pyproject.toml
+COPY --chown=vulncube:vulncube vulncube/ /app/vulncube/
+COPY --chown=vulncube:vulncube pyproject.toml /app/pyproject.toml
 
-USER ccc
+USER vulncube
 
 # State + config mounted at runtime (NEVER baked into image).
 VOLUME ["/state", "/config"]
 
-ENTRYPOINT ["/usr/bin/tini", "--", "python", "-m", "ccc.cli"]
+ENTRYPOINT ["/usr/bin/tini", "--", "python", "-m", "vulncube.cli"]
 CMD ["--help"]
 
 # ---------- stage 3: test ----------
@@ -75,8 +75,8 @@ CMD ["--help"]
 FROM runtime AS test
 
 USER root
-COPY --chown=ccc:ccc tests/ /app/tests/
-USER ccc
+COPY --chown=vulncube:vulncube tests/ /app/tests/
+USER vulncube
 
 ENTRYPOINT ["/usr/bin/tini", "--", "python", "-m", "unittest", "discover", "-v", "-s", "/app/tests"]
 CMD []

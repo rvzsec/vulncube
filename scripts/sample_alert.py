@@ -2,10 +2,10 @@
 
 Builds a Match against a real-world CVE (Log4Shell - CVE-2021-44228) with
 KEV=True, high EPSS, and posts it via the same notifier.send_alert path used
-by `ccc run`.
+by `vulncube run`.
 
 Run via:
-  docker run --rm -v ./config-test:/config:ro ccc:local \
+  docker run --rm -v ./config-test:/config:ro vulncube:local \
       python -m scripts.sample_alert
 """
 from __future__ import annotations
@@ -15,13 +15,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Make `ccc` importable when this script is executed as `python -m scripts.sample_alert`
+# Make `vulncube` importable when this script is executed as `python -m scripts.sample_alert`
 sys.path.insert(0, "/app")
 
-from ccc.config import Product, load_config
-from ccc.matcher import Match
-from ccc.notifier import NotifyError, send_alert
-from ccc.nvd import CpeMatch, NvdCve
+from vulncube.config import Product, load_config
+from vulncube.matcher import Match
+from vulncube.notifier import NotifyError, send_alert
+from vulncube.nvd import CpeMatch, NvdCve
 
 
 def build_sample_match() -> Match:
@@ -72,14 +72,14 @@ def main() -> int:
     cfg = load_config(cfg_path)
     match = build_sample_match()
 
-    print("ccc: sending sample alert for CVE-2021-44228 (Log4Shell)")
+    print("vulncube: sending sample alert for CVE-2021-44228 (Log4Shell)")
     try:
         # is_update=False -> no [UPDATED] tag; this is what a fresh alert looks like.
         send_alert(str(cfg.google_chat_webhook), match, is_update=False, dry_run=False)
     except NotifyError as e:
-        print(f"ccc: FAILED: {e}", file=sys.stderr)
+        print(f"vulncube: FAILED: {e}", file=sys.stderr)
         return 3
-    print("ccc: sample alert delivered.")
+    print("vulncube: sample alert delivered.")
     return 0
 
 

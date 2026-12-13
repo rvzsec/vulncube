@@ -20,7 +20,7 @@
 # config.yaml only if you run many sources or poll sub-hourly (raises to
 # 5000 req/hr).
 
-# Add one entry per ecosystem you depend on. ccc is ecosystem-agnostic: the
+# Add one entry per ecosystem you depend on. vulncube is ecosystem-agnostic: the
 # `ecosystem` field is required and accepts any of GitHub's advisory
 # ecosystems - pick the ones that match your stack.
 #

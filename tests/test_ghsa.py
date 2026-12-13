@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from ccc.config import Category, Config
-from ccc.feeds.ghsa import (
+from vulncube.config import Category, Config
+from vulncube.feeds.ghsa import (
     GhsaSource,
     _build_params,
     advisory_passes,
@@ -205,14 +205,14 @@ class RunnerPhaseTest(unittest.TestCase):
         )
 
     def _run(self, now, advisories, src, alert_mock, alert_on_update=False):
-        from ccc.runner import run_once
+        from vulncube.runner import run_once
 
         _FakeDatetime._now = now
         with (
-            patch("ccc.runner.NvdClient", _FakeNvdClient),
-            patch("ccc.runner.datetime", _FakeDatetime),
-            patch("ccc.feeds.ghsa.fetch_ghsa", return_value=advisories),
-            patch("ccc.feeds.notify.send_feed_alert", alert_mock),
+            patch("vulncube.runner.NvdClient", _FakeNvdClient),
+            patch("vulncube.runner.datetime", _FakeDatetime),
+            patch("vulncube.feeds.ghsa.fetch_ghsa", return_value=advisories),
+            patch("vulncube.feeds.notify.send_feed_alert", alert_mock),
         ):
             return run_once(
                 self._cfg(alert_on_update=alert_on_update), [], dry_run=False, ghsa=[src]

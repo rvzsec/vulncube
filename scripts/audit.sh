@@ -19,11 +19,11 @@ set -euo pipefail
 shopt -s nullglob nocaseglob
 
 LOCK=/audit/requirements.lock
-WORKDIR=/tmp/ccc-audit
+WORKDIR=/tmp/vulncube-audit
 mkdir -p "$WORKDIR"
 
 echo "=========================================================="
-echo "C3 dependency audit"
+echo "vulncube dependency audit"
 echo "lockfile: $LOCK"
 echo "workdir:  $WORKDIR"
 echo "=========================================================="

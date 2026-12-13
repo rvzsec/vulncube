@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Zyenra Security
 """CPE auto-resolution from human product names.
 
-You write "jenkins" in products.yaml. ccc looks up the canonical CPE via
+You write "jenkins" in products.yaml. vulncube looks up the canonical CPE via
 the NVD CPE Dictionary API at startup, caches it forever, and the rest
 of the pipeline matches strictly by CPE (same low noise as before).
 
@@ -33,7 +33,7 @@ from typing import Any
 
 import httpx
 
-from ccc._logging import log
+from vulncube._logging import log
 
 NVD_CPES_URL = "https://services.nvd.nist.gov/rest/json/cpes/2.0"
 REQUEST_PACING = 6.0  # NVD asks for >=6s between requests
@@ -69,14 +69,14 @@ def _load_cache(cache_file: Path) -> dict[str, str]:
 def _save_cache(cache_file: Path, cache: dict[str, str]) -> None:
     """Atomically persist the resolver cache.
 
-    Two concurrent `ccc validate` runs would otherwise race on this file;
+    Two concurrent `vulncube validate` runs would otherwise race on this file;
     last writer wins and loser's NVD resolutions are dropped. The atomic
     write also prevents the truncated-file scenario when killed mid-write
     (load path tolerates it but re-resolves everything, wasting NVD quota).
     """
     # Late import: avoid a top-level cycle (state.py imports from this module
     # is theoretical but cheap to dodge by lazy-loading here).
-    from ccc.state import _atomic_write
+    from vulncube.state import _atomic_write
 
     try:
         _atomic_write(
@@ -105,7 +105,7 @@ def resolve_names(
 
     headers = {
         "Accept": "application/json",
-        "User-Agent": "ccc/0.1 (CPE resolver)",
+        "User-Agent": "vulncube/0.2 (CPE resolver)",
     }
     if nvd_api_key:
         headers["apiKey"] = nvd_api_key

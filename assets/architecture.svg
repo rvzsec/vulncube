@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  C3 - Continuous CVE Coverage - architecture flow.
+  vulncube - Vulnerability alerts - architecture flow.
   U-shape: top row left->right, drops on the right, bottom row right->left.
   Reads input -> output in a single compact frame.
   Neon green on transparent.
@@ -68,14 +68,14 @@
     <rect class="trigger" x="60" y="120" width="240" height="100" rx="6"/>
     <text class="label-title" x="180" y="155">cron / systemd</text>
     <text class="label-title" x="180" y="178">timer</text>
-    <text class="label-sub"   x="180" y="200">docker compose run ccc</text>
+    <text class="label-sub"   x="180" y="200">docker compose run vulncube</text>
     <line class="arrow" x1="300" y1="170" x2="338" y2="170" marker-end="url(#arrow)"/>
 
     <!-- Node 2: flock (L1) -->
     <rect class="node" x="340" y="120" width="240" height="100" rx="6"/>
     <text class="label-title" x="460" y="155">flock</text>
     <text class="label-title" x="460" y="178">LOCK_EX | NB</text>
-    <text class="label-sub"   x="460" y="200">state/ccc.lock</text>
+    <text class="label-sub"   x="460" y="200">state/vulncube.lock</text>
     <text class="layer-tag"     x="460" y="245">L1</text>
     <text class="layer-tag-sub" x="460" y="262">concurrent run guard</text>
     <line class="arrow" x1="580" y1="170" x2="618" y2="170" marker-end="url(#arrow)"/>

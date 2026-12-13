@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Zyenra Security
-"""Logging setup for ccc.
+"""Logging setup for vulncube.
 
-One logger named "ccc" is configured by `configure()` (called once from
-`cli.main`). Every module uses `from ccc._logging import log` and calls
+One logger named "vulncube" is configured by `configure()` (called once from
+`cli.main`). Every module uses `from vulncube._logging import log` and calls
 `log.info(...)` / `log.warning(...)` / `log.error(...)`. Output goes to
 stderr by default so stdout stays clean for any future machine-readable
 output (audit dumps, status JSON, etc.).
@@ -17,11 +17,11 @@ from __future__ import annotations
 import logging
 import sys
 
-log = logging.getLogger("ccc")
+log = logging.getLogger("vulncube")
 
 
 def configure(verbose: bool = False) -> None:
-    """Wire up the ccc logger once.
+    """Wire up the vulncube logger once.
 
     Safe to call multiple times; subsequent calls just adjust the level.
     Designed to be invoked from `cli.main()` and from test fixtures.
@@ -38,7 +38,7 @@ def configure(verbose: bool = False) -> None:
 
     handler = logging.StreamHandler(stream=sys.stderr)
     handler.setLevel(level)
-    handler.setFormatter(logging.Formatter("ccc: %(levelname)s: %(message)s"))
+    handler.setFormatter(logging.Formatter("vulncube: %(levelname)s: %(message)s"))
     log.addHandler(handler)
     log.setLevel(level)
     # Don't bubble up to root - cron may have weird handlers attached.
