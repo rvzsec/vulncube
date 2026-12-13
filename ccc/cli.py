@@ -34,6 +34,7 @@ from ccc.config import (
     load_config,
 )
 from ccc.feeds.config import FeedSource, load_feeds
+from ccc.feeds.ghsa import GhsaSource, load_ghsa
 from ccc.notifier import NotifyError, send_test
 from ccc.resolver import ResolveError, resolve_names
 from ccc.lock import acquire_or_exit
@@ -84,11 +85,12 @@ def run_cmd(config_path: Path, dry_run: bool) -> None:
     cfg = _load_or_die(config_path)
     products = _load_products_or_die(cfg)
     feeds = _load_feeds_or_die(cfg)
+    ghsa = _load_ghsa_or_die(cfg)
 
     # Acquire lock BEFORE any I/O. Released on process exit.
     lock = acquire_or_exit(cfg.state_dir / "ccc.lock")
     try:
-        run_once(cfg, products, dry_run, feeds=feeds)
+        run_once(cfg, products, dry_run, feeds=feeds, ghsa=ghsa)
     except RunnerError as e:
         click.echo(f"ccc: {e}", err=True)
         sys.exit(e.exit_code)
@@ -131,6 +133,7 @@ def validate_cmd(config_path: Path) -> None:
         sys.exit(1)
 
     feeds = _load_feeds_or_die(cfg)
+    ghsa = _load_ghsa_or_die(cfg)
 
     click.echo("")
     click.echo(f"ccc: validation OK. {len(products)} product(s) ready to monitor:")
@@ -142,6 +145,13 @@ def validate_cmd(config_path: Path) -> None:
         for feed in feeds:
             enr = " [enrich]" if feed.enrich else ""
             click.echo(f"  - {feed.name}  ({feed.format}){enr}  ->  {feed.url}")
+    if ghsa:
+        click.echo("")
+        click.echo(f"ccc: {len(ghsa)} GHSA source(s) configured:")
+        for src in ghsa:
+            pkgs = f" packages={src.packages}" if src.packages else " (whole ecosystem)"
+            enr = " [enrich]" if src.enrich else ""
+            click.echo(f"  - {src.name}  ({src.ecosystem}, floor={src.severity_floor}){enr}{pkgs}")
     click.echo("")
     click.echo("Config + webhook URL syntax also valid (webhook deliverability")
     click.echo("not tested here; use 'ccc test-webhook' for that).")
@@ -183,6 +193,7 @@ def test_feed_cmd(config_path: Path, feed_name: str | None) -> None:
     """
     from ccc.feeds.fetch import FeedError, fetch_feed
     from ccc.feeds.filter import entry_matches, run_extracts
+    from ccc.feeds.html import fetch_html_entries
 
     cfg = _load_or_die(config_path)
     feeds = _load_feeds_or_die(cfg)
@@ -200,6 +211,14 @@ def test_feed_cmd(config_path: Path, feed_name: str | None) -> None:
         click.echo("")
         click.echo(f"=== {feed.name} ({feed.format}) ===")
         try:
+            if feed.format == "html":
+                # html gates on match + extracts ids internally; each returned
+                # entry is already one id (or the whole page in page-change mode).
+                entries = fetch_html_entries(feed)
+                click.echo(f"  {len(entries)} id(s) / page entr(y/ies) would alert:")
+                for e in entries:
+                    click.echo(f"    - {e.title[:90]}")
+                continue
             entries = fetch_feed(str(feed.url), feed.format)
         except FeedError as e:
             click.echo(f"  FETCH FAILED: {e}", err=True)
@@ -211,6 +230,53 @@ def test_feed_cmd(config_path: Path, feed_name: str | None) -> None:
             cves = extracted.get("cves") or []
             tail = f"   cves={cves}" if cves else ""
             click.echo(f"    - {e.title[:80]}{tail}")
+
+
+@main.command("test-ghsa")
+@click.option(
+    "--config",
+    "config_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=DEFAULT_CONFIG,
+    show_default=True,
+)
+@click.option("--name", "src_name", default=None, help="Only test this GHSA source (by name).")
+def test_ghsa_cmd(config_path: Path, src_name: str | None) -> None:
+    """Fetch GHSA advisories and print what WOULD alert. Sends nothing.
+
+    The GHSA analogue of test-feed: use it to tune ecosystem/package/floor.
+    """
+    from ccc.feeds.ghsa import GhsaError, advisory_passes, advisory_to_entry, fetch_ghsa
+
+    cfg = _load_or_die(config_path)
+    sources = _load_ghsa_or_die(cfg)
+    if not sources:
+        click.echo("ccc: no GHSA sources configured (ghsa.yaml missing or empty).", err=True)
+        sys.exit(1)
+
+    if src_name is not None:
+        sources = [s for s in sources if s.name == src_name]
+        if not sources:
+            click.echo(f"ccc: no GHSA source named {src_name!r}.", err=True)
+            sys.exit(1)
+
+    for src in sources:
+        click.echo("")
+        click.echo(f"=== {src.name} ({src.ecosystem}, floor={src.severity_floor}) ===")
+        try:
+            advisories = fetch_ghsa(src, token=cfg.github_token)
+        except GhsaError as e:
+            click.echo(f"  FETCH FAILED: {e}", err=True)
+            continue
+        gated = [a for a in advisories if advisory_passes(src, a)]
+        click.echo(f"  {len(advisories)} advisor(y/ies), {len(gated)} past the filter:")
+        for adv in gated:
+            entry, signals = advisory_to_entry(adv)
+            s = signals[0] if signals else None
+            tail = ""
+            if s and s.cvss_score is not None:
+                tail = f"   {s.cvss_score:.1f} {(s.cvss_severity or '').capitalize()}"
+            click.echo(f"    - {entry.title[:90]}{tail}")
 
 
 # ---------- helpers ----------
@@ -347,6 +413,30 @@ def _load_feeds_or_die(cfg: Config) -> list[FeedSource]:
         return load_feeds(path, categories)
     except Exception as e:
         click.echo(f"ccc: feeds invalid ({path}): {e}", err=True)
+        sys.exit(1)
+
+
+def _load_ghsa_or_die(cfg: Config) -> list[GhsaSource]:
+    """Load ghsa.yaml if present. Missing file = no GHSA sources (fine).
+
+    Categories are shared with products.yaml (single source of truth), same as
+    the feed loader.
+    """
+    path = cfg.ghsa_file
+    if not path.exists():
+        return []
+
+    try:
+        categories, _ = load_categories_and_products(cfg.products_file)
+    except Exception:
+        from ccc.config import DEFAULT_CATEGORY, Category
+
+        categories = {DEFAULT_CATEGORY: Category(name=DEFAULT_CATEGORY)}
+
+    try:
+        return load_ghsa(path, categories)
+    except Exception as e:
+        click.echo(f"ccc: GHSA sources invalid ({path}): {e}", err=True)
         sys.exit(1)
 
 

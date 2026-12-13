@@ -56,6 +56,10 @@ class RunReport:
     feed_sent: int = 0
     feed_updated: int = 0
     feed_suppressed: int = 0
+    # GHSA phase counters (GitHub Security Advisory sources).
+    ghsa_sent: int = 0
+    ghsa_updated: int = 0
+    ghsa_suppressed: int = 0
 
     @property
     def summary_line(self) -> str:
@@ -67,6 +71,10 @@ class RunReport:
             parts.append(f"feed_sent={self.feed_sent}")
             parts.append(f"feed_updated={self.feed_updated}")
             parts.append(f"feed_suppressed={self.feed_suppressed}")
+        if self.ghsa_sent or self.ghsa_updated or self.ghsa_suppressed:
+            parts.append(f"ghsa_sent={self.ghsa_sent}")
+            parts.append(f"ghsa_updated={self.ghsa_updated}")
+            parts.append(f"ghsa_suppressed={self.ghsa_suppressed}")
         return " ".join(parts)
 
 
@@ -176,6 +184,7 @@ def run_once(
     dry_run: bool,
     webhook_url: str | None = None,
     feeds: list[Any] | None = None,
+    ghsa: list[Any] | None = None,
 ) -> RunReport:
     """Execute one poll cycle.
 
@@ -186,6 +195,10 @@ def run_once(
     a feed phase runs after the NVD phase (same webhook, same `now`). Feed
     fetch/parse failures are non-fatal; a feed webhook failure rolls back that
     entry's seen-mark and raises DeliveryFailure like the NVD path.
+
+    `ghsa` is an optional list of ccc.feeds.ghsa.GhsaSource. When provided, a
+    GHSA phase runs after the feed phase with the same non-fatal-fetch /
+    rollback-on-delivery-failure contract.
     """
     now = datetime.now(timezone.utc)
     start, end = compute_window(
@@ -431,6 +444,14 @@ def run_once(
         except DeliveryFailure as e:
             delivery_error = e
 
+    # 5. GHSA phase - GitHub Security Advisory sources (JSON API). Same
+    #    gating as the feed phase: runs only after clean delivery upstream.
+    if ghsa and delivery_error is None:
+        try:
+            _run_ghsa_phase(cfg, ghsa, dry_run, url, now, report)
+        except DeliveryFailure as e:
+            delivery_error = e
+
     log.info(report.summary_line + f" dry_run={dry_run}")
 
     if delivery_error is not None:
@@ -458,6 +479,7 @@ def _run_feed_phase(
     from ccc.feeds.enrichbridge import enrich_cves
     from ccc.feeds.fetch import FeedError, fetch_feed
     from ccc.feeds.filter import entry_matches, run_extracts
+    from ccc.feeds.html import fetch_html_entries, resolve_html_signals
     from ccc.feeds.notify import entry_to_pending, send_feed_alert, send_feed_digest
     from ccc.notifier import NotifyError
     from ccc.state import (
@@ -499,7 +521,12 @@ def _run_feed_phase(
 
     for feed in feeds:
         try:
-            entries = fetch_feed(str(feed.url), feed.format)
+            if feed.format == "html":
+                # The html fetch applies the page-level match gate itself and
+                # returns per-id (or one page-change) entries already.
+                entries = fetch_html_entries(feed)
+            else:
+                entries = fetch_feed(str(feed.url), feed.format)
         except FeedError as e:
             # A broken/unreachable feed must not fail the whole run.
             log.warning("feed %r fetch failed: %s", feed.name, e)
@@ -508,7 +535,9 @@ def _run_feed_phase(
         log.info("feed %r returned %d entr(y/ies)", feed.name, len(entries))
 
         for entry in entries:
-            if not entry_matches(entry, feed.match):
+            # html entries were already gated at the page level; re-matching the
+            # per-id snippet would wrongly drop ids whose context lacks the term.
+            if feed.format != "html" and not entry_matches(entry, feed.match):
                 continue
 
             stamp = ""
@@ -528,7 +557,12 @@ def _run_feed_phase(
                 report.feed_suppressed += 1
                 continue
 
-            signals = _resolve_signals(entry, feed)
+            if feed.format == "html":
+                signals = resolve_html_signals(
+                    entry, feed, cfg.state_dir, cfg.nvd_api_key, cfg.github_token
+                )
+            else:
+                signals = _resolve_signals(entry, feed)
 
             if feed.alert_mode == "batch":
                 # Accumulate; flushed as one digest when the period elapses.
@@ -609,6 +643,198 @@ def _run_feed_phase(
         log.error("feed_pending save FAILED: %s", save_err)
         if delivery_error is None:
             delivery_error = DeliveryFailure(f"feed_pending save failed: {save_err}")
+
+    if delivery_error is not None:
+        raise delivery_error
+
+
+# GHSA sources keep a separate state store from Atom/RSS feeds so the feed
+# phase's stale-bucket prune never deletes a GHSA source's seen marks.
+GHSA_SEEN_FILE = "ghsa_seen.json"
+GHSA_PENDING_FILE = "ghsa_pending.json"
+
+
+def _merge_enriched(base: Any, enriched: list[Any]) -> Any:
+    """Overlay a KEV/EPSS enrichment onto a GHSA-derived signal.
+
+    GHSA already supplies CVSS + severity; enrichment adds KEV membership and
+    authoritative EPSS. Keep GHSA's CVSS when NVD has none (e.g. not yet in NVD).
+    """
+    match = next((e for e in enriched if e.cve_id == base.cve_id), None)
+    if match is None:
+        return base
+    if match.cvss_score is not None:
+        base.cvss_score = match.cvss_score
+        base.cvss_severity = match.cvss_severity or base.cvss_severity
+        base.cvss_vector = match.cvss_vector or base.cvss_vector
+    base.kev = base.kev or match.kev
+    base.kev_name = match.kev_name or base.kev_name
+    if match.epss is not None:
+        base.epss = match.epss
+    base.enriched = True
+    return base
+
+
+def _run_ghsa_phase(
+    cfg: Config,
+    sources: list[Any],
+    dry_run: bool,
+    url: str,
+    now: datetime,
+    report: RunReport,
+) -> None:
+    """Fetch, gate, dedup, (optionally enrich) and alert each GHSA source.
+
+    Mirrors `_run_feed_phase`: per-source fetch failures are non-fatal; a
+    webhook failure rolls back that advisory's seen-mark and raises
+    DeliveryFailure so the window is not advanced and the next run retries.
+    Local imports keep the GHSA/feeds packages off the NVD-only hot path.
+    """
+    from ccc.feeds.enrichbridge import enrich_cves
+    from ccc.feeds.ghsa import (
+        GhsaError,
+        advisory_passes,
+        advisory_to_entry,
+        fetch_ghsa,
+    )
+    from ccc.feeds.notify import entry_to_pending, send_feed_alert, send_feed_digest
+    from ccc.notifier import NotifyError
+    from ccc.state import (
+        check_and_mark_feed,
+        hash_feed_entry,
+        load_feed_pending,
+        load_feed_seen,
+        save_feed_pending,
+        save_feed_seen,
+    )
+
+    token = cfg.github_token
+    seen = load_feed_seen(cfg.state_dir, GHSA_SEEN_FILE)
+    pending = load_feed_pending(cfg.state_dir, GHSA_PENDING_FILE)
+    period_map = {s.state_key(): s.batch_period for s in sources}
+    accent_map = {s.state_key(): s.accent_color for s in sources}
+    label_map = {s.state_key(): s.category_label for s in sources}
+    valid = {s.state_key() for s in sources}
+    for stale in [n for n in pending if n not in valid]:
+        del pending[stale]
+    delivery_error: DeliveryFailure | None = None
+
+    for src in sources:
+        key = src.state_key()
+        try:
+            advisories = fetch_ghsa(src, token=token)
+        except GhsaError as e:
+            log.warning("GHSA source %r fetch failed: %s", src.name, e)
+            continue
+
+        gated = [a for a in advisories if advisory_passes(src, a)]
+        log.info(
+            "GHSA %r: %d advisor(y/ies), %d past floor/package filter",
+            src.name, len(advisories), len(gated),
+        )
+
+        for adv in gated:
+            entry, signals = advisory_to_entry(adv)
+
+            stamp = ""
+            if entry.updated:
+                stamp = entry.updated.isoformat()
+            elif entry.published:
+                stamp = entry.published.isoformat()
+            sig = hash_feed_entry(entry.title, stamp, entry.content)
+
+            should_alert, is_update = check_and_mark_feed(
+                seen, key, entry.item_id, sig, now
+            )
+            if not should_alert:
+                report.ghsa_suppressed += 1
+                continue
+            if is_update and not cfg.alert_on_update:
+                report.ghsa_suppressed += 1
+                continue
+
+            if src.enrich:
+                cve_ids = [s.cve_id for s in signals if s.cve_id.startswith("CVE-")]
+                if cve_ids:
+                    enriched = enrich_cves(cve_ids, cfg.state_dir, cfg.nvd_api_key)
+                    signals = [_merge_enriched(s, enriched) for s in signals]
+
+            if src.alert_mode == "batch":
+                bucket = pending.setdefault(
+                    key, {"period_start": None, "next_due": None, "entries": []}
+                )
+                if bucket["period_start"] is None:
+                    bucket["period_start"] = now.isoformat()
+                    bucket["next_due"] = (now + _period_delta(src.batch_period)).isoformat()
+                bucket["entries"].append(entry_to_pending(entry, signals))
+                continue
+
+            try:
+                send_feed_alert(
+                    url, src.name, entry, signals, is_update,
+                    dry_run=dry_run,
+                    accent_color=src.accent_color,
+                    category_label=src.category_label,
+                )
+            except NotifyError as e:
+                log.error("GHSA webhook FAILED on %r/%s: %s", src.name, entry.item_id, e)
+                bucket = seen.get(key)
+                if bucket is not None:
+                    bucket.pop(entry.item_id, None)
+                delivery_error = DeliveryFailure(
+                    f"GHSA webhook failed on {src.name}/{entry.item_id}: {e}"
+                )
+                break
+
+            report.ghsa_sent += 1
+            if is_update:
+                report.ghsa_updated += 1
+
+        if delivery_error is not None:
+            break
+
+    # Flush due batch digests (ONE card per source).
+    if delivery_error is None:
+        for key, bucket in pending.items():
+            entries_b = bucket.get("entries") or []
+            if not entries_b:
+                continue
+            due = (
+                datetime.fromisoformat(bucket["next_due"]) if bucket.get("next_due") else None
+            )
+            if due is None or now < due:
+                continue
+            display = key[len("ghsa:"):] if key.startswith("ghsa:") else key
+            try:
+                send_feed_digest(
+                    url, display, entries_b,
+                    dry_run=dry_run,
+                    accent_color=accent_map.get(key),
+                    category_label=label_map.get(key),
+                )
+            except NotifyError as e:
+                log.error("GHSA digest webhook FAILED for %r: %s", display, e)
+                delivery_error = DeliveryFailure(f"GHSA digest failed for {display}: {e}")
+                break
+            report.ghsa_sent += len(entries_b)
+            bucket["entries"] = []
+            bucket["period_start"] = now.isoformat()
+            bucket["next_due"] = (
+                now + _period_delta(period_map.get(key, "daily"))
+            ).isoformat()
+
+    try:
+        save_feed_seen(cfg.state_dir, seen, now, GHSA_SEEN_FILE)
+    except OSError as save_err:
+        log.error("ghsa_seen save FAILED: %s", save_err)
+        if delivery_error is None:
+            delivery_error = DeliveryFailure(f"ghsa_seen save failed: {save_err}")
+    try:
+        save_feed_pending(cfg.state_dir, pending, GHSA_PENDING_FILE)
+    except OSError as save_err:
+        log.error("ghsa_pending save FAILED: %s", save_err)
+        if delivery_error is None:
+            delivery_error = DeliveryFailure(f"ghsa_pending save failed: {save_err}")
 
     if delivery_error is not None:
         raise delivery_error

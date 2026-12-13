@@ -3,9 +3,10 @@
 # Copy to config/feeds.yaml and edit. If this file is absent, C³ runs NVD-only
 # exactly as before - feeds are purely additive.
 #
-# Each feed watches an Atom or RSS feed, filters entries with your rules, and
-# alerts your Google Chat webhook when a matching entry appears or CHANGES
-# (the same `alert_on_update` toggle in config.yaml controls [UPDATED] cards).
+# Each feed watches an Atom or RSS feed, OR an arbitrary HTML release page
+# (format: html), filters entries with your rules, and alerts your Google Chat
+# webhook when a matching entry appears or CHANGES (the same `alert_on_update`
+# toggle in config.yaml controls [UPDATED] cards).
 #
 # Categories are shared with products.yaml: reference a category by name to
 # inherit its accent_color / label (define them in products.yaml `categories:`).
@@ -39,3 +40,27 @@ feeds:
   # - name: "Acme Security Advisories"
   #   url: "https://acme.example.com/advisories/rss.xml"
   #   format: rss
+
+  # ---- An arbitrary HTML release page (no feed needed) ----
+  # Many vendors list fixed CVEs only on a release/changelog PAGE, often inside
+  # link hrefs. format: html fetches the page, gates on `match`, and emits one
+  # dedup'd alert per extracted id (CVE -> NVD/KEV/EPSS, GHSA -> advisory API).
+  - name: "PHP releases"
+    url: "https://www.php.net/archive/2026.php"
+    format: html
+    match:                               # gate: only proceed if the page matches
+      any:
+        - { field: content, regex: 'CVE-\d{4}-\d+' }   # content = page HTML (attrs incl.)
+        - { field: summary, contains: ["security"] }   # summary = visible text
+    extract:                             # one alert per id found; dedup per id
+      cves: { from: content, regex: 'CVE-\d{4}-\d+' }
+      ghsa: { from: content, regex: 'GHSA-\w{4}-\w{4}-\w{4}' }
+    enrich: true
+
+  # ---- Page-change mode: omit `extract` to alert when the page TEXT changes ----
+  # - name: "Vendor changelog"
+  #   url: "https://vendor.example/changelog"
+  #   format: html
+  #   match:
+  #     any:
+  #       - { field: summary, contains: ["security", "vulnerability", "CVE"] }

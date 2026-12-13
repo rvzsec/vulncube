@@ -224,28 +224,35 @@ def hash_feed_entry(title: str, stamp: str, content: str) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
-def load_feed_seen(state_dir: Path) -> dict[str, dict[str, Any]]:
+def load_feed_seen(
+    state_dir: Path, filename: str = "feed_seen.json"
+) -> dict[str, dict[str, Any]]:
     """Load feed_seen.json: {feed_name: {item_id: {hash, seen_at}}}.
 
+    `filename` lets a parallel source family (e.g. GHSA) keep its own store in
+    the same state dir without sharing buckets with the Atom/RSS feed path.
     Returns empty dict on missing/corrupt (worst case: one bonus alert per
     still-present entry)."""
-    path = state_dir / "feed_seen.json"
+    path = state_dir / filename
     if not path.exists():
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError("feed_seen.json root is not a dict")
+            raise ValueError(f"{filename} root is not a dict")
         return data
     except (json.JSONDecodeError, ValueError, OSError) as e:
-        log.warning("feed_seen.json corrupt (%s), starting fresh", e)
+        log.warning("%s corrupt (%s), starting fresh", filename, e)
         return {}
 
 
 def save_feed_seen(
-    state_dir: Path, feed_seen: dict[str, dict[str, Any]], now: datetime
+    state_dir: Path,
+    feed_seen: dict[str, dict[str, Any]],
+    now: datetime,
+    filename: str = "feed_seen.json",
 ) -> None:
-    """Atomically write feed_seen.json after pruning scrolled-off entries."""
+    """Atomically write the seen store after pruning scrolled-off entries."""
     cutoff_iso = (now - FEED_SEEN_GRACE).isoformat()
     pruned: dict[str, dict[str, Any]] = {}
     for feed_name, bucket in feed_seen.items():
@@ -257,36 +264,39 @@ def save_feed_seen(
         if kept:
             pruned[feed_name] = kept
     state_dir.mkdir(parents=True, exist_ok=True)
-    _atomic_write(
-        state_dir / "feed_seen.json", json.dumps(pruned, indent=2, sort_keys=True)
-    )
+    _atomic_write(state_dir / filename, json.dumps(pruned, indent=2, sort_keys=True))
 
 
-def load_feed_pending(state_dir: Path) -> dict[str, dict[str, Any]]:
+def load_feed_pending(
+    state_dir: Path, filename: str = "feed_pending.json"
+) -> dict[str, dict[str, Any]]:
     """Load feed_pending.json: {feed_name: {period_start, next_due, entries}}.
 
-    Accumulated digest entries for batch-mode feeds. Empty/corrupt -> {}.
+    Accumulated digest entries for batch-mode feeds. `filename` lets GHSA keep
+    its own digest store. Empty/corrupt -> {}.
     """
-    path = state_dir / "feed_pending.json"
+    path = state_dir / filename
     if not path.exists():
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError("feed_pending.json root is not a dict")
+            raise ValueError(f"{filename} root is not a dict")
         return data
     except (json.JSONDecodeError, ValueError, OSError) as e:
-        log.warning("feed_pending.json corrupt (%s), starting fresh", e)
+        log.warning("%s corrupt (%s), starting fresh", filename, e)
         return {}
 
 
-def save_feed_pending(state_dir: Path, pending: dict[str, dict[str, Any]]) -> None:
-    """Atomically write feed_pending.json, dropping empty buckets."""
+def save_feed_pending(
+    state_dir: Path,
+    pending: dict[str, dict[str, Any]],
+    filename: str = "feed_pending.json",
+) -> None:
+    """Atomically write the digest store, dropping empty buckets."""
     pruned = {name: b for name, b in pending.items() if b.get("entries")}
     state_dir.mkdir(parents=True, exist_ok=True)
-    _atomic_write(
-        state_dir / "feed_pending.json", json.dumps(pruned, indent=2, sort_keys=True)
-    )
+    _atomic_write(state_dir / filename, json.dumps(pruned, indent=2, sort_keys=True))
 
 
 def check_and_mark_feed(

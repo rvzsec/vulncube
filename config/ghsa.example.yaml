@@ -1,0 +1,51 @@
+# C³ GitHub Security Advisory (GHSA) sources (OPTIONAL).
+#
+# Copy to config/ghsa.yaml and edit. If this file is absent, C³ ignores GHSA
+# entirely - sources are purely additive, like feeds.yaml.
+#
+# WHY: GitHub's Advisory Database publishes ecosystem-scoped advisories
+# (composer, npm, pip, ...) that routinely land BEFORE the matching CVE shows
+# up in NVD. GitHub exposes them as a JSON API, not Atom/RSS, so feeds.yaml
+# cannot consume it - this is the dedicated source type.
+#
+# Each advisory already carries CVSS score + vector + severity + CVE id, so an
+# alert is fully populated with NO NVD lookup. `enrich: true` is opt-in and
+# only adds KEV membership + authoritative EPSS (paced NVD/FIRST calls).
+#
+# Categories are shared with products.yaml: reference a category by name to
+# inherit its accent_color / label / batch behaviour.
+#
+# The GHSA API works unauthenticated (60 req/hr). One request per source per
+# run means hourly polling is fine without a token. Set `github_token` in
+# config.yaml only if you run many sources or poll sub-hourly (raises to
+# 5000 req/hr).
+
+# Add one entry per ecosystem you depend on. ccc is ecosystem-agnostic: the
+# `ecosystem` field is required and accepts any of GitHub's advisory
+# ecosystems - pick the ones that match your stack.
+#
+#   composer | go | maven | npm | nuget | pip |
+#   pub | rubygems | rust | erlang | actions | swift | other
+
+ghsa:
+  # ---- A whole ecosystem, high+critical only ----
+  - name: "GHSA npm"
+    ecosystem: npm               # <- any ecosystem from the list above
+    severity_floor: high         # low | medium | high | critical
+    packages: []                 # empty = the whole ecosystem
+    enrich: false                # true = also attach KEV / EPSS
+    # category: tier1            # inherit accent colour/label (see products.yaml)
+
+  # ---- Another ecosystem, critical only, batched into one daily digest ----
+  # - name: "GHSA pip"
+  #   ecosystem: pip
+  #   severity_floor: critical
+  #   category: tier2            # a batch-mode category digests these daily
+
+  # ---- Narrow: only the specific packages you actually run ----
+  # - name: "GHSA key libraries"
+  #   ecosystem: maven           # (packages are named per that ecosystem's scheme)
+  #   severity_floor: medium
+  #   packages:
+  #     - org.apache.logging.log4j:log4j-core
+  #     - com.fasterxml.jackson.core:jackson-databind

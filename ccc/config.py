@@ -192,8 +192,23 @@ class Config(BaseModel):
             "feeds configured; C³ runs NVD-only exactly as before."
         ),
     )
+    ghsa_file: Path = Field(
+        default=Path.home() / ".config/ccc/ghsa.yaml",
+        description=(
+            "Optional GitHub Security Advisory sources (ecosystem-scoped, e.g. "
+            "composer/npm/pip). Missing file = no GHSA sources configured."
+        ),
+    )
+    github_token: str | None = Field(
+        default=None,
+        description=(
+            "Optional GitHub token for the GHSA advisories API. Raises the "
+            "rate limit from 60/hr (unauthenticated) to 5000/hr. Only needed "
+            "with many GHSA sources or sub-hourly polling."
+        ),
+    )
 
-    @field_validator("state_dir", "products_file", "feeds_file")
+    @field_validator("state_dir", "products_file", "feeds_file", "ghsa_file")
     @classmethod
     def _expand(cls, v: Path) -> Path:
         return v.expanduser().resolve()

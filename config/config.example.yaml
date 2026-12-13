@@ -18,6 +18,12 @@
 # and hourly cron, just slower on the first validate.
 nvd_api_key: ""
 
+# Optional GitHub token, used ONLY by GHSA sources (config/ghsa.yaml). Raises
+# the advisories API limit from 60 req/hr (unauthenticated) to 5000 req/hr.
+# One request per GHSA source per run, so keyless is fine at hourly cadence;
+# set this only with many sources or sub-hourly polling. Omit to run keyless.
+# github_token: "ghp_..."
+
 # --- Alert gate ------------------------------------------------------------
 # Minimum CVSS severity to alert on. KEV-listed CVEs bypass this (see below).
 # One of: critical | high | medium | low

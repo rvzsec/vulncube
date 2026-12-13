@@ -12,7 +12,13 @@ Never alerts twice for the same CVE-state.
 
 Also watches **custom Atom/RSS feeds** (e.g. vendor release/advisory feeds) with
 operator-defined filters, and enriches any CVE IDs it finds with NVD/KEV/EPSS.
-See [Custom feeds](#custom-feeds-configfeedsyaml).
+See [Custom feeds](#custom-feeds-configfeedsyaml). The same filters work on a
+plain **HTML release page** with no feed, pulling CVE/GHSA ids straight out of
+the page ([format: html](#html-release-pages-format-html)).
+
+Also watches **GitHub Security Advisories** by ecosystem (npm, pip, maven, go,
+composer, rubygems, ...), which often publish a package CVE before NVD does.
+See [GitHub Security Advisories](#github-security-advisories-configghsayaml).
 
 - Repo: `ccc` · Brand: `c³`
 - Python 3.11+, 5 hash-pinned dependencies (multi-Python ABI in [`requirements.lock`](requirements.lock))
@@ -79,6 +85,7 @@ See [`config/config.example.yaml`](config/config.example.yaml). Knobs you care a
 | Field | Default | Effect |
 |---|---|---|
 | `nvd_api_key` | `""` | NVD key, 50 req/30 s with, 5 req/30 s without |
+| `github_token` | `null` | Optional GitHub token for GHSA sources, 60 req/hr without, 5000 with ([details](#github-security-advisories-configghsayaml)) |
 | `severity_floor` | `high` | Drop CVSS below this. KEV bypasses unless disabled. |
 | `min_cve_year` | `null` | Drop CVEs published before this year ([details](#ignoring-old-cves-min_cve_year)) |
 | `unauthenticated_only` | `false` | Only alert CVEs exploitable without auth, PR:N / Au:N ([details](#unauthenticated-only-filter-unauthenticated_only)) |
@@ -94,7 +101,7 @@ See [`config/config.example.yaml`](config/config.example.yaml). Knobs you care a
 
 ### `config/products.yaml`
 
-Two forms — plain names (auto-resolved to CPE) or dict overrides (explicit CPE).
+Two forms - plain names (auto-resolved to CPE) or dict overrides (explicit CPE).
 Mix freely.
 
 **Plain names** (recommended). ccc resolves each name to the canonical CPE via
@@ -139,7 +146,7 @@ local mode) to resolve everything and verify before scheduling.
 ### Categories (tiers) & batch periods
 
 `products.yaml` supports an optional `categories:` block that groups products
-by alert policy — e.g. tier-1 production apps get immediate cards, consumer
+by alert policy - e.g. tier-1 production apps get immediate cards, consumer
 apps get one weekly digest per tier instead of hourly spam.
 
 ```yaml
@@ -158,20 +165,20 @@ products:
     category: consumer                         # -> weekly digest
 ```
 
-- `alert_mode: individual` — one card per CVE, sent immediately.
-- `alert_mode: batch` — CVEs accumulate in `state/pending_batches.json`
+- `alert_mode: individual` - one card per CVE, sent immediately.
+- `alert_mode: batch` - CVEs accumulate in `state/pending_batches.json`
   **per tier** and flush as **ONE digest card per tier** when the period
   elapses (daily or weekly), grouped by product inside the card:
   `Product A (2)` → its CVEs, then `Product B (1)` → its CVE. Products with
   no category share the implicit `default` tier, so untiered batch products
   still produce a single card. A failed flush retries next run; flushed CVEs
   are recorded in `recent.json` so they never re-alert.
-- `accent_color: "#rrggbb"` — renders a footer on every card in the category
+- `accent_color: "#rrggbb"` - renders a footer on every card in the category
   (both individual cards and digests): the tier label in italic + a colored
   line, both in the accent color. Untiered (`default`) products get the line
   only. Example tier mapping: tier1 `#cc0000`, tier2 `#e67e22`, tier3
   `#d4ac0d`, tier4 `#2e86c1`, tier5 `#7f8c8d`.
-- `label: "Tier 1 - Production Stack"` — optional pretty name shown on the
+- `label: "Tier 1 - Production Stack"` - optional pretty name shown on the
   card footer instead of the raw category key (`tier1`). Falls back to the
   key when omitted.
 - A per-product `alert_mode:` key overrides the category for that product.
@@ -182,10 +189,12 @@ products:
 
 ### Custom feeds (`config/feeds.yaml`)
 
-Beyond NVD, C³ can watch arbitrary **Atom/RSS feeds** — vendor release pages,
-security advisory feeds, changelogs — and alert when a matching entry appears
-or changes. This is purely additive: no `feeds.yaml` = NVD-only, exactly as
-before. See [`config/feeds.example.yaml`](config/feeds.example.yaml).
+Beyond NVD, C³ can watch arbitrary **Atom/RSS feeds** - vendor release pages,
+security advisory feeds, changelogs - and alert when a matching entry appears
+or changes. It can also watch a plain **HTML release page** with no feed at all
+([format: html](#html-release-pages-format-html)). This is purely additive: no
+`feeds.yaml` = NVD-only, exactly as before. See
+[`config/feeds.example.yaml`](config/feeds.example.yaml).
 
 ```yaml
 feeds:
@@ -208,11 +217,11 @@ feeds:
 
 | Field | Required | Default | Effect |
 |---|---|---|---|
-| `name` | yes | — | unique label; namespaces dedup state + the card |
-| `url` | yes | — | feed URL (operator-supplied) |
-| `format` | yes | — | `atom` or `rss` |
+| `name` | yes | - | unique label; namespaces dedup state + the card |
+| `url` | yes | - | feed URL (operator-supplied) |
+| `format` | yes | - | `atom`, `rss`, or `html` ([HTML pages](#html-release-pages-format-html)) |
 | `match` | no | alert-all | predicate tree; conditions use `contains` (list, case-insensitive OR), `regex` (Python `re`), or `equals` |
-| `extract` | no | — | `{name: {from: <field>, regex: ...}}` — all matches, de-duplicated |
+| `extract` | no | - | `{name: {from: <field>, regex: ...}}` - all matches, de-duplicated |
 | `enrich` | no | `false` | resolve extracted CVE IDs to CVSS/KEV/EPSS and show them on the card |
 | `category` | no | `default` | reuses the `categories:` block from `products.yaml` (shared accent/label/period) |
 | `alert_mode` | no | category's | `individual` = one card per entry; `batch` = one digest per feed per period |
@@ -232,9 +241,99 @@ feeds:
 - Preview what a feed matches without sending anything:
   `docker compose run --rm ccc test-feed` (add `--name "GitLab Releases"`).
 
+### HTML release pages (`format: html`)
+
+Many vendors list the fixed CVEs for a release only on a plain HTML release or
+changelog page, not in any feed, and often inside link `href`s (php.net's
+archive is the canonical case). `format: html` makes any such page a source. It
+is just another feed format in `feeds.yaml`, so `match`, `extract`, `enrich`,
+`category`, `alert_mode` and dedup all work the same.
+
+```yaml
+feeds:
+  - name: "PHP releases"
+    url: "https://www.php.net/archive/2026.php"
+    format: html
+    match:                             # gate: only proceed if the page matches
+      any:
+        - { field: content, regex: 'CVE-\d{4}-\d+' }
+    extract:                           # one dedup'd alert per id found
+      cves: { from: content, regex: 'CVE-\d{4}-\d+' }
+      ghsa: { from: content, regex: 'GHSA-\w{4}-\w{4}-\w{4}' }
+    enrich: true
+```
+
+Two modes, chosen by whether `extract` is present:
+
+- **Identifier mode** (`extract` set): every CVE / GHSA / custom id is pulled
+  from the page and alerted once, deduped per id. A CVE id enriches via
+  NVD/KEV/EPSS; a GHSA id resolves via the GHSA advisory API; both best-effort.
+  This is the "get the release's CVEs faster than NVD" path.
+- **Page-change mode** (no `extract`): the page alerts on first sight, then
+  again each time its visible text changes, gated by `match`. Repeat
+  change-alerts need `alert_on_update: true` (the same toggle as CVEs);
+  without it you get the first-sight alert only. For a page whose security
+  content has no stable id.
+
+Details:
+
+- `content` is the page HTML with `<script>`/`<style>` removed, so a regex sees
+  ids in `href`/attributes but not a JS string literal; `summary` is the
+  visible text, for clean keyword `match`.
+- Parsing uses the Python stdlib (`html.parser`), so `format: html` adds no
+  dependency and no XML-entity attack surface. The download is capped at 5 MB.
+- Dedup and `[UPDATED]` behave as for feeds; state shares `feed_seen.json`
+  (identity is the id, or the page URL in page-change mode).
+- Preview without sending: `docker compose run --rm ccc test-feed --name "PHP releases"`.
+
+### GitHub Security Advisories (`config/ghsa.yaml`)
+
+GitHub's Advisory Database publishes ecosystem-scoped advisories that routinely
+land *before* the matching CVE shows up in NVD: the fastest authoritative
+source for a package vuln. GitHub exposes it as a JSON API, not Atom/RSS, so
+`feeds.yaml` cannot consume it; a GHSA source is the dedicated type. Purely
+additive: no `ghsa.yaml` = no GHSA. See
+[`config/ghsa.example.yaml`](config/ghsa.example.yaml).
+
+Ecosystem-agnostic: `ecosystem` is required with no default, so you name the
+ones that match your stack. Add one entry per ecosystem.
+
+```yaml
+ghsa:
+  - name: "GHSA npm"
+    ecosystem: npm               # composer|go|maven|npm|nuget|pip|pub|rubygems|rust|erlang|actions|swift|other
+    severity_floor: high         # low | medium | high | critical
+    packages: []                 # empty = whole ecosystem; or a package allowlist
+    enrich: false                # true = also attach KEV / EPSS
+    category: tier1              # reuses products.yaml categories
+```
+
+| Field | Required | Default | Effect |
+|---|---|---|---|
+| `name` | yes | - | unique label; namespaces dedup state + the card |
+| `ecosystem` | yes | - | one GitHub advisory ecosystem |
+| `severity_floor` | no | `high` | drop advisories below this GHSA severity |
+| `packages` | no | `[]` | empty = whole ecosystem; else GitHub filters server-side (`affects`) to these packages, catching advisories older than the newest-page window |
+| `enrich` | no | `false` | add KEV membership + authoritative EPSS via NVD/FIRST |
+| `category` | no | `default` | reuses `products.yaml` categories (accent/label/period) |
+| `alert_mode` | no | category's | `individual` = one card per advisory; `batch` = one digest per source per period |
+
+- Each advisory *already carries* CVSS score + vector + severity + CVE id, so
+  a card is fully populated with *zero* NVD lookups. `enrich: true` is opt-in
+  and only adds KEV/EPSS (paced NVD/FIRST calls).
+- **Dedup** reuses the feed path: identity is the `ghsa_id`; change-signature is
+  `sha256(title + updated + content)`; `[UPDATED]` fires only when
+  `alert_on_update: true`. State lives in `ghsa_seen.json` / `ghsa_pending.json`
+  (separate from `feed_seen.json`, so neither prunes the other).
+- One request per source per run: the API works unauthenticated (60 req/hr).
+  Set `github_token` in `config.yaml` only for many sources or sub-hourly polls
+  (raises to 5000 req/hr).
+- Preview what a source would alert without sending:
+  `docker compose run --rm ccc test-ghsa` (add `--name "GHSA npm"`).
+
 ### Ignoring old CVEs (`min_cve_year`)
 
-NVD keeps re-touching ancient CVEs — analysts edit entries, `lastModified`
+NVD keeps re-touching ancient CVEs - analysts edit entries, `lastModified`
 moves, and the CVE re-enters your poll window even though it was published
 years ago. To only alert on CVEs published in or after a given year, set in
 `config/config.yaml`:
@@ -244,12 +343,12 @@ min_cve_year: 2025        # null / omitted = no limit
 ```
 
 CVEs published before 2025 are dropped in `find_matches` before any matching
-or queueing — they never reach the webhook.
+or queueing - they never reach the webhook.
 
 ### Unauthenticated-only filter (`unauthenticated_only`)
 
 Off by default. When enabled, only CVEs exploitable **without authentication**
-survive the gate — useful when you care about the internet-facing,
+survive the gate - useful when you care about the internet-facing,
 no-credentials exploits and little else.
 
 ```yaml
@@ -265,7 +364,7 @@ The classifier reads the CVSS vector:
 - no vector yet (e.g. `AWAITING_ANALYSIS`) → **unknown**
 
 `unauthenticated_include_unknown: true` (the default) keeps unknown-vector
-CVEs in the stream — fail-open, so a CVE NVD has not scored yet is not lost.
+CVEs in the stream - fail-open, so a CVE NVD has not scored yet is not lost.
 Set it to `false` to require a confirmed `PR:N` / `Au:N` vector; unknown-vector
 CVEs are then held back until NVD scores them.
 
@@ -281,7 +380,7 @@ Two things worth knowing:
 
 The filter sits in `passes_gate` alongside the other gates, so a CVE must
 match a product, clear `min_cve_year`, be unauthenticated, and clear the
-severity floor — unless it is KEV, which short-circuits the lot.
+severity floor - unless it is KEV, which short-circuits the lot.
 
 ### Google Chat webhook
 
@@ -329,7 +428,7 @@ a CVE you already triaged. Flip to `true` if your workflow wants
 
 ## State files
 
-Under the `ccc-state` Docker volume (`/state` inside the container) — or
+Under the `ccc-state` Docker volume (`/state` inside the container) - or
 `./state/` in local mode. All flat files, no database, bounded growth.
 
 ```
@@ -343,7 +442,9 @@ state/
 ├── cpe_cache.json          # resolved product-name -> CPE lookup, written once per product
 ├── feed_seen.json          # per-feed entry dedup (id -> hash), prunes at 30 days
 ├── feed_pending.json       # accumulated digest entries for batch-mode feeds
-└── feed_cve_cache.json     # CVSS cache for feed-enriched CVE IDs
+├── feed_cve_cache.json     # CVSS cache for feed-enriched CVE IDs
+├── ghsa_seen.json          # per-GHSA-source advisory dedup (ghsa_id -> hash)
+└── ghsa_pending.json       # accumulated digest entries for batch-mode GHSA sources
 ```
 
 **Total state size** in typical use: ~200 KB. Hard cap: ~60 MB once
@@ -366,7 +467,7 @@ Five direct dependencies, all top-tier maintainers, all hash-pinned:
 | `pydantic` | 2.9.2 | Pydantic team |
 | `pyyaml` | 6.0.2 | Ingy döt Net + Matt Davis |
 | `click` | 8.1.7 | Pallets (Armin Ronacher, Flask / Jinja2) |
-| `defusedxml` | 0.7.1 | Christian Heimes (CPython core, python-security) — hardens untrusted feed-XML parsing; only used when feeds are configured |
+| `defusedxml` | 0.7.1 | Christian Heimes (CPython core, python-security) - hardens untrusted feed-XML parsing; only used when feeds are configured |
 
 Full dependency closure (direct + transitive) pinned in [`requirements.lock`](requirements.lock).
 
@@ -417,12 +518,13 @@ missed runs up to `max_lookback_hours`.
 
 ## Commands
 
-The four commands you'll actually use:
+The commands you'll actually use:
 
 ```bash
-docker compose run --rm ccc validate       # check config + product CPEs + feeds
+docker compose run --rm ccc validate       # check config + product CPEs + feeds + GHSA
 docker compose run --rm ccc test-webhook   # send a test message to your Chat space
 docker compose run --rm ccc test-feed      # fetch+filter feeds, print what would alert
+docker compose run --rm ccc test-ghsa      # fetch+gate GHSA advisories, print what would alert
 docker compose run --rm ccc run            # one poll cycle (this is what cron calls)
 docker compose run --rm ccc run --dry-run  # poll + print alerts, send nothing
 ```
@@ -480,7 +582,9 @@ ccc/
 │       ├── fetch.py          # defusedxml Atom/RSS parse -> normalized FeedEntry
 │       ├── filter.py         # match-rule engine + regex extraction
 │       ├── enrichbridge.py   # feed CVE IDs -> NVD/KEV/EPSS signal (best-effort, cached)
-│       └── notify.py         # feed card + per-feed batch digest
+│       ├── notify.py         # feed card + per-feed batch digest (reused by GHSA + html)
+│       ├── ghsa.py           # GitHub advisories: JSON API, ecosystem/package/floor gating
+│       └── html.py           # arbitrary HTML release pages: id extraction + page-change
 ├── tests/
 │   └── test_dedup.py         # 10 tests: dedup, CPE case, HTML escape, dry-run, window math
 ├── systemd/

@@ -37,9 +37,11 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 from ccc.config import DEFAULT_CATEGORY, AlertMode, BatchPeriod, Category
 
-FeedFormat = Literal["atom", "rss"]
+FeedFormat = Literal["atom", "rss", "html"]
 
-# Fields exposed to match: / extract: for the atom/rss presets.
+# Fields exposed to match: / extract:. For atom/rss these map onto feed-entry
+# elements; for html, `content` is the raw page HTML (so ids inside href/attrs
+# are seen), `title` the page <title>, and `link` the page URL.
 FEED_FIELDS = frozenset(
     {"title", "link", "id", "published", "updated", "summary", "content", "author", "category"}
 )
